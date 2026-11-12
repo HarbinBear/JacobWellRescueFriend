@@ -9,6 +9,8 @@ export interface VolumeActorPass {
     readonly revision: number;
     readonly count: number;
     readonly matte?: number;
+    /** 0..1 neutral near-body fill for this actor only; also keeps its own torch beam off its body. Default 0. */
+    readonly fill?: number;
     readonly triangles?: number;
     readonly bytes?: number;
     prepare(context: VolumeActorPrepareContext): void;

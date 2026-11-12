@@ -16,6 +16,7 @@ uniform float range;
 uniform float energy;
 uniform float matte;
 uniform float guideRope;
+uniform float actorFill;
 uniform float surfaceY;
 uniform sampler2D shadowMap;
 uniform sampler2D sliceTex;
@@ -49,6 +50,8 @@ void main() {
         float spill = exp(-pow(theta / max(0.01,fov * 0.36),4.0)) * (1.0 - smoothstep(fov * 0.43,fov * 0.5,theta));
         float cone = (spill * 0.63 + exp(-theta * theta / 0.031) * 0.25) / 0.88 * (1.0 - step(fov * 0.5,theta));
         float beam = cone * visibility() * energy * (1.0 - smoothstep(range * 0.85,range * 1.2,d)) / (1.0 + pow(d / 200.0,2.0));
+        // 外置角色自己握着这支手电：灯口旁的身体不被自己的光柱照亮。
+        if (actorFill > 0.0) beam *= smoothstep(24.0,80.0,d);
         float diffuse = max(dot(n,l),0.0);
         vec3 transmission = exp(-extinction * d * 0.38);
         if (guideRope > 0.5) {
@@ -73,6 +76,11 @@ void main() {
     // 关灯时仍与角色共享近身可读性，九十单位之外不增加环境兜底亮度。
     float nearFill = 1.0 - smoothstep(30.0,90.0,length(lightPos - P));
     col += C * vec3(0.025,0.055,0.075) * nearFill * (0.25 + 0.75 * max(dot(n,view),0.0));
+    // 外置角色的近身中性补光（鱼和绳为 0）：从上前方给一点形体，保住白发与随身物件的暖色。
+    if (actorFill > 0.0) {
+        float around = 1.0 - smoothstep(60.0,150.0,length(lightPos - P));
+        col += C * actorFill * (0.55 + 0.45 * enabled) * around * (0.30 + 0.70 * max(dot(n,normalize(vec3(-0.25,-0.62,-0.74))),0.0));
+    }
     if (guideRope > 0.5) {
         float nearby = 1.0 - smoothstep(45.0,190.0,length(lightPos - P));
         col += C * 0.24 * nearby * (0.4 + 0.6 * max(dot(n,view),0.0));

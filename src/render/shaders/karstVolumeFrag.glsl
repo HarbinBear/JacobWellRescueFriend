@@ -19,6 +19,7 @@ uniform float fadeTop;
 uniform float inspect;
 uniform float visibilityFill;
 uniform float materialMix;
+uniform float haze;
 uniform vec2 gridOrigin;
 uniform vec2 gridSize;
 uniform float cellSize;
@@ -121,6 +122,15 @@ void main() {
         vec3 returnColor = vec3(0.028, 0.21, 0.50);
         vec3 light = beamColor * direct * 0.63 * exp(-extinction * d * 0.38) + returnColor * reflected + vec3(0.06, 0.24, 0.40) * waterReturn;
         col += rock * light * exp(-max(P.z, 0.0) / 580.0);
+    }
+    // 纵深水雾小样（默认 0，不改变现有画面）：手电开着时，灯前方一带的水把散射光带到中远处，越深越明显。
+    // 只按纵深上色，不看法线和岩面颗粒：近处岩体保持黑色剪影，远处只显层次不显细节；
+    // 最深处仍由下一行沉进黑暗，关灯时没有这层亮度。
+    if (haze > 0.0 && enabled > 0.5) {
+        float around = exp(-length(P.xy - lightPos.xy - lightDir.xy * 170.0) / 520.0);
+        float layer = smoothstep(40.0, 420.0, P.z);
+        float dither = (stoneHash(vec3(gl_FragCoord.xy, 7.0)) - 0.5) * 0.0012;
+        col += max(vec3(0.0028, 0.0150, 0.0205) * haze * around * layer * energy / 3.4 + dither * layer, 0.0);
     }
     // 往里越深越暗，最深处完全沉进黑暗里：大厅看不到底，只有浅的洞才看得到后壁。
     col *= 1.0 - smoothstep(farDepth * 0.80, farDepth * 0.99, P.z);

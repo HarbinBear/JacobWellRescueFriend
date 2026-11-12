@@ -15,6 +15,7 @@ export const renderingConfig = {
         volumeAntialias: true,            // 三维细绳与鱼体边缘MSAA；不支持时由平台回退（修改后重启游戏生效）
         volumeVisibility: 1.0,             // 仅手电锥内、受阴影约束的弱水中回散
         volumeMaterial: 1.0,               // 三维岩面的稀疏低对比暖色沉积
+        depthHaze: 0,                      // 纵深水雾小样：0 关闭（默认，现有画面不变）；评审时取 0.5~1.5
         scatterStrength: 1.0,
         extinction: [0.0028, 0.00086, 0.00048],
         pixelBudget: 750000,

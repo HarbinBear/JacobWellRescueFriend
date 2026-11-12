@@ -64,7 +64,9 @@
     "karst:seams": "node scripts/checkKarstVolumeSeams.js",
     "karst:seams:browser": "node scripts/checkKarstVolumeSeamBrowser.js",
     "fish:save": "node scripts/checkFishIdentity.js && node scripts/checkFishNetSave.js && node scripts/checkWorldFishSave.js",
-    "fish:save:browser": "node scripts/checkFishNetSaveBrowser.js"
+    "fish:save:browser": "node scripts/checkFishNetSaveBrowser.js",
+    "laotang:model": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python design/art-direction/laotang/build_laotang.py -- --output node_modules/.cache/laotang",
+    "laotang:capture": "node design/art-direction/laotang/capture.cjs"
   },
   "devDependencies": {
     "typescript": "^5.3.3"

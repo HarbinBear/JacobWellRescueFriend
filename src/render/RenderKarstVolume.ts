@@ -260,7 +260,7 @@ export function drawKarstVolume(ctx: CanvasRenderingContext2D, t: KarstTerrain, 
     try { actorPass?.prepare({ x: player.x, y: player.y, angle: player.angle, elapsed: world?.elapsed || 0,
         cx, cy, halfW, halfH, surfaceY: world?.surfaceY || 0, enabled: !!world && !world.resting }); }
     catch (error) { failActor(error); }
-    const next = [fishPass?.count ? frame : 0, ropePass?.revision || 0, actorPass?.revision || 0, actorPass?.count || 0, actorPass?.matte ?? 1, cx, cy, zoom, w, h, player.x, player.y, player.angle, lightOn, shadowOn, CONFIG.lightRange, CONFIG.fov, quality.lightEnergy, quality.bounceStrength, quality.volumeVisibility, quality.volumeMaterial, quality.extinction.join(), uploads, visible.length, inspection].join('/');
+    const next = [fishPass?.count ? frame : 0, ropePass?.revision || 0, actorPass?.revision || 0, actorPass?.count || 0, actorPass?.matte ?? 1, actorPass?.fill ?? 0, quality.depthHaze || 0, cx, cy, zoom, w, h, player.x, player.y, player.angle, lightOn, shadowOn, CONFIG.lightRange, CONFIG.fov, quality.lightEnergy, quality.bounceStrength, quality.volumeVisibility, quality.volumeMaterial, quality.extinction.join(), uploads, visible.length, inspection].join('/');
     if (next !== key) {
         actorPainted = false;
         if (surface.width !== w) surface.width = w; if (surface.height !== h) surface.height = h; width = w; height = h;
@@ -283,6 +283,7 @@ export function drawKarstVolume(ctx: CanvasRenderingContext2D, t: KarstTerrain, 
         gl.uniform1f(main.u.range, range); gl.uniform1f(main.u.farDepth, VOLUME_DEPTH); gl.uniform1f(main.u.enabled, lightOn ? 1 : 0);
         gl.uniform1f(main.u.shadowOn, shadowOn ? 1 : 0); gl.uniform1f(main.u.energy, quality.lightEnergy); gl.uniform1f(main.u.inspect, inspection);
         gl.uniform1f(main.u.visibilityFill, quality.volumeVisibility); gl.uniform1f(main.u.materialMix, quality.volumeMaterial);
+        gl.uniform1f(main.u.haze, Math.max(0, Math.min(2, quality.depthHaze || 0)));
         gl.uniform1f(main.u.surfaceY, (state.mazeRescue as any)?.continuous?.surfaceY || 0); gl.uniform1f(main.u.fadeTop, t.y);
         gl.uniform2f(main.u.gridOrigin, t.x, t.y); gl.uniform2f(main.u.gridSize, t.cols, t.rows); gl.uniform1f(main.u.cellSize, t.step);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, sliceTex); gl.uniform1i(main.u.sliceTex, 1);
@@ -297,11 +298,12 @@ export function drawKarstVolume(ctx: CanvasRenderingContext2D, t: KarstTerrain, 
             gl.uniform1f(f.u.enabled, lightOn ? 1 : 0); gl.uniform1f(f.u.shadowOn, shadowOn ? 1 : 0); gl.uniform1i(f.u.shadowMap, 0);
             gl.uniform1f(f.u.surfaceY, (state.mazeRescue as any)?.continuous?.surfaceY || 0);
             gl.uniform2f(f.u.gridOrigin, t.x, t.y); gl.uniform2f(f.u.gridSize, t.cols, t.rows); gl.uniform1f(f.u.cellSize, t.step); gl.uniform1i(f.u.sliceTex, 1);
-            gl.uniform1f(f.u.guideRope, 0); gl.uniform1f(f.u.matte, 0); fishPass?.draw();
+            gl.uniform1f(f.u.guideRope, 0); gl.uniform1f(f.u.matte, 0); gl.uniform1f(f.u.actorFill, 0); fishPass?.draw();
             if (ropePass?.count) {
                 gl.uniform1f(f.u.guideRope, 1); ropePass.draw();
                 gl.uniform1f(f.u.guideRope, 0);
             }
+            gl.uniform1f(f.u.actorFill, Math.max(0, Math.min(1, actorPass?.fill ?? 0)));
             gl.uniform1f(f.u.matte, Math.max(0, Math.min(1, actorPass?.matte ?? 1))); actorPainted = drawActor(false);
         }
         gl.flush(); draws++; key = next;
