@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const assert = require('assert/strict');
 const { openReviewBrowser } = require('../../cave-room/browser.cjs');
 const ROOT = path.resolve(__dirname, '../../..');
-const OUT = path.join(ROOT, 'node_modules/.cache/laotang-2d');
+const OUT = path.join(ROOT, 'node_modules/.cache/laotang-2d/v2');
 const URL = process.env.JWR_2D_PREVIEW_URL || 'http://127.0.0.1:60972/design/art-direction/laotang-2d/';
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const joints = ['hip', 'chest', 'neck', 'head', 'farElbow', 'farHand', 'nearElbow', 'nearHand', 'farKnee', 'farAnkle', 'farToe', 'nearKnee', 'nearAnkle', 'nearToe'];
@@ -18,12 +18,98 @@ function checkPose(pose) {
         assert(Math.abs(pose[key].x) < 250 && Math.abs(pose[key].y) < 250, '关节越出人物尺寸 ' + key);
     }
     for (const key of ['bodyAngle', 'flip', 'turnWidth', 'effort', 'phase', 'breath']) assert(Number.isFinite(pose[key]), '非法姿态参数 ' + key);
-    assert(Math.abs(pose.flip) === 1 && pose.turnWidth >= 0 && pose.turnWidth <= 1.001, '非法转向投影');
+    assert(Math.abs(pose.flip) === 1, '只允许左右两种侧面朝向');
+    assert.equal(pose.turnWidth, 1, '侧面顺切不得压扁人物或转向镜头');
+}
+
+const signedAngle = value => Math.atan2(Math.sin(value), Math.cos(value));
+function measuredLeg(pose, side) {
+    const hip = { x: pose.hip.x + (side === 'near' ? -1 : 0), y: pose.hip.y + (side === 'near' ? 3.8 : -2.6) };
+    const knee = pose[side + 'Knee'], ankle = pose[side + 'Ankle'], toe = pose[side + 'Toe'];
+    const hipAngle = Math.atan2(knee.y - hip.y, knee.x - hip.x);
+    const calfAngle = Math.atan2(ankle.y - knee.y, ankle.x - knee.x);
+    return {
+        hipAngle: signedAngle(hipAngle - Math.PI), kneeFlex: signedAngle(calfAngle - hipAngle),
+        footAngle: Math.atan2(toe.y - ankle.y, toe.x - ankle.x),
+        lengths: [Math.hypot(knee.x - hip.x, knee.y - hip.y), Math.hypot(ankle.x - knee.x, ankle.y - knee.y), Math.hypot(toe.x - ankle.x, toe.y - ankle.y)],
+        ankleY: ankle.y - hip.y,
+    };
+}
+function correlation(a, b) {
+    const meanA = a.reduce((sum, x) => sum + x, 0) / a.length, meanB = b.reduce((sum, x) => sum + x, 0) / b.length;
+    let cross = 0, aa = 0, bb = 0;
+    for (let i = 0; i < a.length; i++) { const da = a[i] - meanA, db = b[i] - meanB; cross += da * db; aa += da * da; bb += db * db; }
+    return cross / Math.sqrt(aa * bb);
+}
+function checkKnees(pose) {
+    for (const side of ['near', 'far']) {
+        const leg = measuredLeg(pose, side);
+        assert(leg.kneeFlex >= -0.0001, side + '腿在实际关节点中出现反关节');
+        assert(leg.kneeFlex < Math.PI * .75, side + '膝盖屈曲超过合理演示范围');
+        for (const [i, length] of leg.lengths.entries()) assert(Math.abs(length - [32, 30, 12][i]) < .001, side + '腿骨长度在动画中变化');
+        assert(pose.kick?.[side], '缺少可检查的踢水相位');
+        for (const key of ['hipAngle', 'kneeFlex', 'finAngle', 'power']) assert(Number.isFinite(pose.kick[side][key]), '非法踢水参数 ' + side + '.' + key);
+        assert(Math.abs(leg.kneeFlex - pose.kick[side].kneeFlex) < .001, '调试膝角与实际绘制关节不一致');
+    }
+}
+
+async function checkKickCycle(api, report) {
+    const { createMotion, updateMotion, getPose } = api, state = createMotion(), samples = [];
+    let previous = null;
+    for (let i = 0; i < 720; i++) {
+        updateMotion(state, 1 / 60, { x: 1, y: 0, action: 'free' });
+        const pose = getPose(state); checkPose(pose); checkKnees(pose);
+        const near = measuredLeg(pose, 'near'), far = measuredLeg(pose, 'far');
+        if (i > 180) samples.push({ near, far, nearPower: pose.kick.near.power, farPower: pose.kick.far.power,
+            nearFinBend: pose.nearFinBend, farFinBend: pose.farFinBend,
+            nearSweep: previous ? (near.ankleY - previous.near.ankleY) * 60 : 0,
+            farSweep: previous ? (far.ankleY - previous.far.ankleY) * 60 : 0 });
+        previous = { near, far };
+    }
+    const antiPhase = correlation(samples.map(s => s.near.hipAngle), samples.map(s => s.far.hipAngle));
+    assert(antiPhase < -.9, '稳定游动时两腿应交替发力，而非同向跳动');
+    const summary = { antiPhase };
+    for (const side of ['near', 'far']) {
+        const hips = samples.map(s => s[side].hipAngle), knees = samples.map(s => s[side].kneeFlex);
+        const hipRange = Math.max(...hips) - Math.min(...hips), kneeMax = Math.max(...knees);
+        assert(hipRange > .15 && hipRange < .85, '游动髋部应有可见且克制的摆幅');
+        assert(kneeMax < .8, '正常推进不应大幅收膝成踩自行车');
+        const powerFrames = samples.filter(s => s[side + 'Power'] > .55);
+        assert(powerFrames.length > 10, '每条腿都应有清楚的动力行程');
+        const powerSweep = powerFrames.reduce((sum, s) => sum + s[side + 'Sweep'], 0) / powerFrames.length;
+        assert(powerSweep > 0, '主动力阶段应向腹侧压水，不能在回收腿时假推进');
+        const bend = samples.map(s => s[side + 'FinBend']);
+        assert(bend.every(v => Number.isFinite(v) && Math.abs(v) <= 1.001), '脚蹼弯曲应有限且有界');
+        const bendSweepCorrelation = correlation(bend, samples.map(s => s[side + 'Sweep']));
+        assert(bendSweepCorrelation > .55, '脚蹼应随实际踢水扫动响应，不能独立按时间乱摆');
+        summary[side] = { hipRange, kneeMax, powerSweep, bendSweepCorrelation };
+    }
+    const propulsion = { speed: state.speed, x: state.x };
+    for (let i = 0; i < 180; i++) updateMotion(state, 1 / 60, { x: 0, y: 0, action: 'free' });
+    const stopped = getPose(state);
+    assert(state.effort < .01 && state.speed < propulsion.speed && state.x > propulsion.x, '松手后应衰减推进并保留滑行');
+    assert(stopped.kick.near.power < .05 && stopped.kick.far.power < .05, '滑行不能继续假装有强力踢水');
+    summary.release = { effort: state.effort, speed: state.speed, nearPower: stopped.kick.near.power, farPower: stopped.kick.far.power };
+    const turning = createMotion();
+    for (let i = 0; i < 300; i++) updateMotion(turning, 1 / 60, { x: 1, y: 0, action: 'free' });
+    let cutTime = null, reverseTime = null, velocityAtCut = null;
+    for (let i = 0; i < 90; i++) {
+        updateMotion(turning, 1 / 60, { x: -1, y: 0, action: 'free' });
+        const pose = getPose(turning); checkPose(pose); checkKnees(pose);
+        if (pose.flip === -1 && cutTime === null) { cutTime = i / 60; velocityAtCut = turning.vx; }
+        if (turning.vx < 0 && reverseTime === null) reverseTime = i / 60;
+    }
+    assert(cutTime !== null && cutTime < .5, '侧面顺切应在短暂收势后完成');
+    assert(reverseTime !== null && reverseTime - cutTime <= .3, '顺切后不可长时间朝新方向倒着漂移');
+    assert(velocityAtCut < 10, '换面前应明显减掉旧方向余速');
+    summary.turn = { cutTime, reverseTime, velocityAtCut };
+    report.kickCycle = summary;
 }
 
 async function checkMotion(report) {
     const source = fs.readFileSync(path.join(__dirname, 'motion.js'), 'utf8');
-    const { ACTIONS, createMotion, updateMotion, getPose, resetMotion } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+    const api = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+    const { ACTIONS, createMotion, updateMotion, getPose, resetMotion } = api;
     assert.equal(ACTIONS.length, 9, '应有九个可观察水下动作');
     report.motion = {};
     for (const action of ACTIONS) {
@@ -32,7 +118,7 @@ async function checkMotion(report) {
         const faces = new Set();
         for (let i = 0; i < 720; i++) {
             updateMotion(state, 1 / 60, { x: 0, y: 0, boost: false, action: action.id });
-            const pose = getPose(state); checkPose(pose); faces.add(pose.flip);
+            const pose = getPose(state); checkPose(pose); checkKnees(pose); faces.add(pose.flip);
             if (i < 90) continue;
             for (const [key, bound] of Object.entries(bounds)) {
                 bound.minX = Math.min(bound.minX, pose[key].x); bound.maxX = Math.max(bound.maxX, pose[key].x);
@@ -56,6 +142,45 @@ async function checkMotion(report) {
     resetMotion(free); checkPose(getPose(free));
     assert(Math.abs(free.x) < 1e-6 && Math.abs(free.y) < 1e-6, '重置应返回原点');
     report.motion.free = { status: 'passed', checks: ['按键位移', '松手惯性', '反向转身', '长帧稳定', '重置'] };
+    await checkKickCycle(api, report);
+}
+
+async function checkTowels(report) {
+    const source = fs.readFileSync(path.join(__dirname, 'towel.js'), 'utf8');
+    const { createTowels, updateTowels, resetTowels } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+    const anchors = [{ x: 51, y: -9 }, { x: 53, y: -11 }];
+    const input = { anchors, velocity: { x: 100, y: 0 }, scale: 1, current: true };
+    const state = createTowels();
+    for (let i = 0; i < 180; i++) updateTowels(state, 1 / 60, input);
+    const before = JSON.parse(JSON.stringify(state));
+    assert(state.strands.every(s => s.nodes.at(-1).x < s.anchor.x - s.length * .65), '前进时毛巾尾端应被相对水流带向身后');
+    updateTowels(state, 0, { ...input, velocity: { x: -100, y: 0 } });
+    assert.deepEqual(state, before, '暂停时毛巾不应推进或改写波相');
+    const reversed = { ...input, anchors: anchors.map(p => ({ x: -p.x, y: p.y })), velocity: { x: -100, y: 0 } };
+    updateTowels(state, 1 / 60, reversed);
+    const tailSteps = state.strands.map((strand, i) => Math.hypot(strand.nodes.at(-1).x - before.strands[i].nodes.at(-1).x, strand.nodes.at(-1).y - before.strands[i].nodes.at(-1).y));
+    assert(tailSteps.every((d, i) => d < state.strands[i].length * .25), '侧面顺切不能把毛巾尾端整条镜像到另一边');
+    assert(state.phase > before.phase && state.phase - before.phase < .1, '换向不得重置或跳动毛巾波相');
+    assert(state.flow.x < 0, '换向第一帧水流记忆应保留，随后再收束');
+    for (let i = 0; i < 240; i++) updateTowels(state, 1 / 60, reversed);
+    assert(state.strands.every(s => s.nodes.at(-1).x > s.anchor.x + s.length * .65), '换向稳定后尾端应跟随新的相对水流');
+    for (const strand of state.strands) {
+        assert.equal(strand.nodes[0].x, strand.anchor.x); assert.equal(strand.nodes[0].y, strand.anchor.y);
+        assert(strand.nodes.every(p => ['x', 'y', 'vx', 'vy'].every(key => Number.isFinite(p[key]))), '毛巾不得产生非法节点');
+        assert(strand.nodes.every(p => Math.hypot(p.x - strand.anchor.x, p.y - strand.anchor.y) < strand.length * 1.1), '布带不得失控拉长');
+    }
+    const hover = createTowels(), hoverInput = { anchors, velocity: { x: 0, y: 0 }, scale: 1, current: false };
+    for (let i = 0; i < 180; i++) updateTowels(hover, 1 / 60, hoverInput);
+    const noCurrent = { flow: { ...hover.flow }, speed: hover.speed };
+    for (let i = 0; i < 180; i++) updateTowels(hover, 1 / 60, { ...hoverInput, current: true });
+    assert(Math.abs(noCurrent.flow.x) < .01 && hover.flow.x < -.7, '水流开关应改变悬停毛巾的实际流向');
+    assert(before.speed > noCurrent.speed * 5, '速度输入应改变毛巾张力响应');
+    const phaseBeforeLongFrame = hover.phase;
+    updateTowels(hover, 5, { ...hoverInput, current: true });
+    assert(hover.phase - phaseBeforeLongFrame < .2, '恢复页面后的长帧不得使布带模拟爆炸');
+    resetTowels(hover); assert.equal(hover.initialized, false); assert.equal(hover.time, 0);
+    report.towel = { tailStepsOnSideCut: tailSteps, forwardSpeed: before.speed, noCurrent, withCurrent: state.flow,
+        checks: ['世界尾端连续', '肩部锚点', '反转滞后', '速度张力', '侧流响应', '暂停冻结', '长帧稳定', '重置'] };
 }
 
 async function checkBrowser(report) {
@@ -73,16 +198,44 @@ async function checkBrowser(report) {
             if (state.pose) checkPose(state.pose);
             await shot('action-' + id);
         }
+        // Capture a complete kick cycle at eight successive phases, not a single attractive pose.
+        await ev("laotangDemo.selectAction('swim');laotangDemo.reset();laotangDemo.setSpeed(1)");
+        await wait(2200); await ev('laotangDemo.setSpeed(.5)');
+        const cycleStart = await ev('laotangDemo.getSnapshot().pose.phase');
+        report.kickFrames = [];
+        await ev('window.__kickFrameImages=[]');
+        for (let index = 0; index < 8; index++) {
+            const target = cycleStart + index * Math.PI / 4, deadline = Date.now() + 5000;
+            while (await ev('laotangDemo.getSnapshot().pose.phase') < target) { assert(Date.now() < deadline, '踢水连续取帧超时'); await wait(12); }
+            await ev('laotangDemo.setPaused(true)');
+            const frame = await snap(); checkPose(frame.pose); checkKnees(frame.pose);
+            report.kickFrames.push({ index, phase: frame.pose.phase, time: frame.time, pose: frame.pose });
+            await ev(`__kickFrameImages.push({data:document.querySelector('canvas').toDataURL('image/png'),phase:${frame.pose.phase},time:${frame.time}})`);
+            await ev('laotangDemo.setPaused(false)');
+        }
+        const contactSheet = await ev(`(async()=>{
+            const sheet=document.createElement('canvas');sheet.width=1440;sheet.height=600;const c=sheet.getContext('2d');
+            c.fillStyle='#0b242c';c.fillRect(0,0,sheet.width,sheet.height);
+            for(let i=0;i<__kickFrameImages.length;i++){
+                const entry=__kickFrameImages[i],image=new Image();image.src=entry.data;await image.decode();
+                const x=(i%4)*360,y=Math.floor(i/4)*300,w=image.width,h=image.height;
+                c.drawImage(image,w*.27,h*.25,w*.48,h*.5,x,y+24,360,250);
+                c.font='14px sans-serif';c.fillStyle='#d5dbca';c.fillText(String(i+1).padStart(2,'0')+'  t='+entry.time.toFixed(2)+'  phase='+entry.phase.toFixed(2),x+12,y+18);
+            }
+            return sheet.toDataURL('image/png');
+        })()`);
+        fs.writeFileSync(path.join(OUT, 'kick-cycle.png'), Buffer.from(contactSheet.split(',')[1], 'base64'));
+        await ev('laotangDemo.setSpeed(1)');
         await ev("laotangDemo.selectAction('turn');laotangDemo.reset();laotangDemo.setSpeed(.5)");
         report.turnFrames = [];
-        for (const [time, name] of [[1.93, 'turn-anticipation'], [2.17, 'turn-edge'], [2.43, 'turn-opening']]) {
+        for (const [time, name] of [[1.78, 'turn-anticipation'], [2.03, 'turn-cut'], [2.25, 'turn-opening']]) {
             const deadline = Date.now() + 10000;
             while (await ev('laotangDemo.getSnapshot().motion.actionTime') < time) {
                 assert(Date.now() < deadline, '转身取帧超时'); await wait(15);
             }
             await ev('laotangDemo.setPaused(true)'); await shot(name);
             const frame = await snap();
-            report.turnFrames.push({ file: name + '.png', time: frame.motion.actionTime, width: frame.pose.turnWidth });
+            report.turnFrames.push({ file: name + '.png', time: frame.motion.actionTime, width: frame.pose.turnWidth, facing: frame.pose.flip });
             await ev('laotangDemo.setPaused(false)');
         }
         await ev('laotangDemo.setSpeed(1)');
@@ -90,6 +243,8 @@ async function checkBrowser(report) {
         const frozen = await snap(); await wait(450); const after = await snap();
         assert.equal(after.time, frozen.time, '暂停后动画时间不得推进');
         if (frozen.pose) assert.deepEqual(after.pose, frozen.pose, '暂停后关节点不得漂移');
+        assert(frozen.towel?.initialized, '页面应驱动世界坐标毛巾');
+        assert.deepEqual(after.towel, frozen.towel, '页面暂停后毛巾状态不得变化');
         await click('#pause-button'); await click('#speed-button');
         const slowStart = await snap(); await wait(650); const slowEnd = await snap();
         const slowDelta = slowEnd.time - slowStart.time;
@@ -136,17 +291,38 @@ async function checkBrowser(report) {
         await shot('mobile-after-touch');
         if (process.argv.includes('--record')) {
             await b.command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-            await ev("laotangDemo.setMode('tour');laotangDemo.reset();laotangDemo.setView('close');laotangDemo.setSpeed(1);laotangDemo.setPaused(false)");
-            await ev(`(()=>{const canvas=document.querySelector('canvas'),stream=canvas.captureStream(30),mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(v=>MediaRecorder.isTypeSupported(v));if(!mime)throw Error('不支持WebM');const chunks=[],recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000}),started=performance.now();window.__laotangRecording={done:false,video:null,trace:[],seconds:0};const trace=()=>{const s=laotangDemo.getSnapshot();__laotangRecording.trace.push({time:s.time,action:s.action,actionTime:s.motion.actionTime})};trace();const timer=setInterval(trace,250);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{clearInterval(timer);__laotangRecording.seconds=(performance.now()-started)/1000;trace();const reader=new FileReader();reader.onload=()=>{__laotangRecording.video=reader.result;__laotangRecording.done=true;stream.getTracks().forEach(t=>t.stop())};reader.readAsDataURL(new Blob(chunks,{type:mime}))};recorder.start(400);setTimeout(()=>recorder.stop(),57000);})()`);
-            for (let i = 0; i < 140 && !await ev('__laotangRecording.done'); i++) await wait(500);
+            await ev("laotangDemo.selectAction('idle');laotangDemo.reset();laotangDemo.setView('close');laotangDemo.setSpeed(1);laotangDemo.setPaused(false)");
+            await ev(`(()=>{
+                const canvas=document.querySelector('canvas'),stream=canvas.captureStream(30),mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(v=>MediaRecorder.isTypeSupported(v));
+                if(!mime)throw Error('不支持WebM');
+                const chunks=[],recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000}),started=performance.now();
+                const schedule=[[1.5,'swim'],[8.2,'glide'],[13.6,'turn'],[19.8,'swim']];let nextAction=0;
+                window.__laotangRecording={done:false,video:null,trace:[],seconds:0};
+                const trace=()=>{
+                    const elapsed=(performance.now()-started)/1000;
+                    if(nextAction<schedule.length&&elapsed>=schedule[nextAction][0])laotangDemo.selectAction(schedule[nextAction++][1]);
+                    const s=laotangDemo.getSnapshot();
+                    __laotangRecording.trace.push({elapsed,time:s.time,action:s.action,actionTime:s.motion.actionTime,flip:s.pose.flip,width:s.pose.turnWidth,kick:s.pose.kick});
+                };
+                trace();const timer=setInterval(trace,50);
+                recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+                recorder.onstop=()=>{
+                    clearInterval(timer);__laotangRecording.seconds=(performance.now()-started)/1000;trace();
+                    const reader=new FileReader();reader.onload=()=>{__laotangRecording.video=reader.result;__laotangRecording.done=true;stream.getTracks().forEach(t=>t.stop())};
+                    reader.readAsDataURL(new Blob(chunks,{type:mime}));
+                };
+                recorder.start(400);setTimeout(()=>recorder.stop(),25000);
+            })()`);
+            for (let i = 0; i < 80 && !await ev('__laotangRecording.done'); i++) await wait(500);
             assert(await ev('__laotangRecording.done'), '录制超时');
             const video = await ev('__laotangRecording.video');
             fs.writeFileSync(path.join(OUT, 'underwater-study.webm'), Buffer.from(video.split(',')[1], 'base64'));
             const metadata = await ev('({seconds:__laotangRecording.seconds,trace:__laotangRecording.trace})');
             const coveredActions = [...new Set(metadata.trace.map(frame => frame.action))];
-            assert.equal(coveredActions.length, 9, '完整巡演录像应覆盖九个动作');
+            assert.deepEqual(coveredActions, ['idle', 'swim', 'glide', 'turn'], '重点录像应覆盖悬停、踢水、滑行和顺切回身');
+            assert(metadata.trace.every(frame => frame.width === 1), '录像不得出现压扁或正面中间帧');
             fs.writeFileSync(path.join(OUT, 'recording-trace.json'), JSON.stringify(metadata, null, 2));
-            report.recording = { file: 'underwater-study.webm', seconds: metadata.seconds, playbackRate: 1, coveredActions, scope: '独立动作小样实时画布，原速完整巡演；不是正式游戏实录或视觉验收' };
+            report.recording = { file: 'underwater-study.webm', seconds: metadata.seconds, playbackRate: 1, coveredActions, scope: '独立动作小样实时画布，25秒原速重点动作；不是正式游戏实录或视觉验收' };
         }
         assert.deepEqual(b.errors, [], '浏览器不应抛错'); report.browserErrors = b.errors;
     } finally { await b.close(); }
@@ -154,12 +330,14 @@ async function checkBrowser(report) {
 
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
-    const sourceHashes = Object.fromEntries(['motion.js', 'character.js', 'app.js', 'index.html', 'style.css'].map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, file))).digest('hex')]));
+    const sourceHashes = Object.fromEntries(['motion.js', 'character.js', 'towel.js', 'app.js', 'index.html', 'style.css'].filter(file => fs.existsSync(path.join(__dirname, file))).map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, file))).digest('hex')]));
     const report = { generatedAt: new Date().toISOString(), sourceHashes, scope: '桌面Chrome与390×844触控仿真；不代表微信真机、美术认可或正式游戏接入' };
     if (process.argv.includes('--record')) fs.rmSync(path.join(OUT, 'underwater-study.webm'), { force: true });
     try {
         await checkMotion(report);
+        if (fs.existsSync(path.join(__dirname, 'towel.js'))) await checkTowels(report);
         if (!process.argv.includes('--motion-only')) await checkBrowser(report);
+        for (const [file, hash] of Object.entries(sourceHashes)) assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, file))).digest('hex'), hash, '实现文件在验证中变化，请重新加载验证：' + file);
         report.status = 'passed';
     } catch (error) { report.status = 'failed'; report.failure = String(error.stack || error); process.exitCode = 1; }
     fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));

@@ -1,10 +1,12 @@
 import { ACTIONS, createMotion, updateMotion, getPose, resetMotion } from './motion.js';
 import { drawCharacter } from './character.js';
+import { createTowels, resetTowels, updateTowels, drawTowels } from './towel.js';
 
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
 const $ = id => document.getElementById(id);
 const motion = createMotion();
+const towels = createTowels();
 const ui = { mode: 'tour', action: ACTIONS[0].id, view: 'close', paused: matchMedia('(prefers-reduced-motion: reduce)').matches, speed: 1, current: true, skeleton: false, actionTime: 0, time: 0, width: 1, height: 1, scale: 1, pointer: null, position: { x: 0, y: 0 }, frame: 0 };
 const keys = new Set();
 const bubbles = [];
@@ -50,6 +52,7 @@ function setView(value) {
   if (value === 'near') value = 'close';
   if (!['close', 'game', 'studio'].includes(value)) return ui.view;
   ui.view = value;
+  resetTowels(towels);
   document.querySelectorAll('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === value)));
   bubbles.length = 0;
   return ui.view;
@@ -73,6 +76,7 @@ function setMode(mode) {
 }
 function reset() {
   resetMotion(motion); ui.actionTime = 0; ui.time = 0; bubbles.length = 0; bubbleClock = 0;
+  resetTowels(towels);
   ui.position.x = 0; ui.position.y = 0; clearInput();
   if (ui.mode === 'tour') ui.action = ACTIONS[0].id;
   refreshControls();
@@ -135,6 +139,7 @@ function resize() {
   ui.width = Math.max(1, bounds.width); ui.height = Math.max(1, bounds.height);
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(ui.width * ratio); canvas.height = Math.round(ui.height * ratio);
+  resetTowels(towels);
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   $('keyboard-help').textContent = ui.width < 650 ? '自由游动：按住画面拖动 · 松手滑行' : '自由游动：WASD / 方向键 · Shift 发力 · 空格暂停';
 }
@@ -179,7 +184,7 @@ function drawParticles(time, foreground = false) {
   if (ui.view === 'studio') return;
   const n = foreground ? 22 : 63;
   for (let i = 0; i < n; i++) {
-    const k = i + (foreground ? 170 : 0), drift = ui.current ? time * .004 : 0;
+    const k = i + (foreground ? 170 : 0), drift = ui.current ? -time * .004 : 0;
     const x = fract(seed(k + 1) + drift * (.4 + seed(k + 80))) * ui.width;
     const y = fract(seed(k + 201) - time * .002 * (.3 + seed(k + 340))) * ui.height;
     const alpha = (.1 + seed(k + 12) * .16) * (foreground ? .8 : 1);
@@ -187,16 +192,15 @@ function drawParticles(time, foreground = false) {
   }
 }
 function localToScreen(point, pose, position, scale) {
-  const x = point.x * (pose.flip ?? 1) * (pose.turnWidth ?? 1), y = point.y, a = pose.bodyAngle || 0;
+  // 固定髋部附近的视觉中心，左右顺切时整个人不会额外横跳半个身位。
+  const x = (point.x + 24) * (pose.flip ?? 1), y = point.y, a = pose.bodyAngle || 0;
   return { x: position.x + (x * Math.cos(a) - y * Math.sin(a)) * scale, y: position.y + (x * Math.sin(a) + y * Math.cos(a)) * scale };
 }
 function drawBeam(pose, position, scale) {
   if (ui.view === 'studio' || pose.action === 'reach' || pose.action === 'rescue') return;
-  if (pose.turnWidth < .55) return;
   const hand = localToScreen(pose.nearHand || pose.head, pose, position, scale);
   const direction = (pose.bodyAngle || 0) + ((pose.flip ?? 1) < 0 ? Math.PI : 0);
   ctx.save(); ctx.translate(hand.x, hand.y); ctx.rotate(direction);
-  ctx.globalAlpha = Math.min(1, (pose.turnWidth - .55) / .3);
   const reach = Math.min(ui.width * .38, 360), beam = ctx.createLinearGradient(0, 0, reach, 0);
   beam.addColorStop(0, '#d5dfb220'); beam.addColorStop(.3, '#b4d2ab0c'); beam.addColorStop(1, '#a1ceab00'); ctx.fillStyle = beam;
   ctx.beginPath(); ctx.moveTo(2, -2); ctx.lineTo(reach, -reach * .23); ctx.quadraticCurveTo(reach * 1.1, 0, reach, reach * .23); ctx.lineTo(2, 2); ctx.closePath(); ctx.fill(); ctx.restore();
@@ -221,7 +225,7 @@ function updateBubbles(dt, pose, position, scale) {
     if (bubbles.length > 32) bubbles.shift();
   }
   for (let i = bubbles.length - 1; i >= 0; i--) {
-    const bubble = bubbles[i]; bubble.age += dt; bubble.y -= dt * (16 + bubble.r * 6); bubble.x += dt * ((ui.current ? 4 : 0) + Math.sin(bubble.age * 3 + bubble.phase) * 4);
+    const bubble = bubbles[i]; bubble.age += dt; bubble.y -= dt * (16 + bubble.r * 6); bubble.x += dt * ((ui.current ? -4 : 0) + Math.sin(bubble.age * 3 + bubble.phase) * 4);
     if (bubble.age > bubble.life) bubbles.splice(i, 1);
   }
 }
@@ -272,10 +276,17 @@ function frame(timestamp) {
     ui.position.x = motion.x; ui.position.y = motion.y;
   } else { ui.position.x = 0; ui.position.y = 0; }
   const position = { x: ui.width * .52 + ui.position.x, y: ui.height * .53 + ui.position.y + (ui.current ? Math.sin(ui.time * .64) * 3 : 0) };
+  updateTowels(towels, dt, {
+    anchors: [localToScreen({ x: pose.neck.x - 5, y: pose.neck.y - 4 }, pose, position, ui.scale),
+      localToScreen({ x: pose.neck.x - 3, y: pose.neck.y - 6 }, pose, position, ui.scale)],
+    velocity: { x: motion.vx * ui.scale, y: motion.vy * ui.scale }, scale: ui.scale, current: ui.current,
+  });
   drawEnvironment(ui.time); drawParticles(ui.time);
   drawBeam(pose, position, ui.scale);
   drawInteractionTarget(pose, position, ui.scale);
+  drawTowels(ctx, towels);
   ctx.save(); ctx.translate(position.x, position.y); ctx.rotate(pose.bodyAngle || 0); ctx.scale(ui.scale * (pose.flip ?? 1), ui.scale);
+  ctx.translate(24, 0);
   drawCharacter(ctx, pose, { time: motion.time, light: 1, debug: ui.skeleton, current: ui.current }); ctx.restore();
   if (dt > 0) updateBubbles(dt, pose, position, ui.scale);
   drawBubbles(); drawParticles(ui.time, true); drawPointer();
@@ -288,6 +299,6 @@ window.laotangDemo = {
   selectAction, setMode, setView, setPaused, setSpeed, reset,
   setCurrent(value) { ui.current = !!value; $('current-toggle').checked = ui.current; },
   setSkeleton(value) { ui.skeleton = !!value; $('skeleton-toggle').checked = ui.skeleton; },
-  getSnapshot() { return { mode: ui.mode, action: ui.action, view: ui.view, paused: ui.paused, speed: ui.speed, time: ui.time, actionTime: ui.actionTime, width: ui.width, height: ui.height, scale: ui.scale, current: ui.current, skeleton: ui.skeleton, x: motion.x, y: motion.y, vx: motion.vx, vy: motion.vy, position: { ...ui.position }, motion: { ...motion }, pose: lastPose, bubbles: bubbles.length, keys: [...keys], pointer: ui.pointer ? { ...ui.pointer } : null }; }
+  getSnapshot() { return { mode: ui.mode, action: ui.action, view: ui.view, paused: ui.paused, speed: ui.speed, time: ui.time, actionTime: ui.actionTime, width: ui.width, height: ui.height, scale: ui.scale, current: ui.current, skeleton: ui.skeleton, x: motion.x, y: motion.y, vx: motion.vx, vy: motion.vy, position: { ...ui.position }, motion: { ...motion }, pose: lastPose, towel: JSON.parse(JSON.stringify(towels)), bubbles: bubbles.length, keys: [...keys], pointer: ui.pointer ? { ...ui.pointer } : null }; }
 };
 setPaused(ui.paused); refreshControls(); resize(); requestAnimationFrame(frame);

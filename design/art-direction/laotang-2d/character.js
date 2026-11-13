@@ -53,13 +53,13 @@ function fabricLimb(ctx, a, b, c, widths, colors) {
   return { n1, n2, nm };
 }
 
-function fin(ctx, ankle, toe, time, effort, far) {
+function fin(ctx, ankle, toe, bend, far) {
   const a = Math.atan2(toe.y - ankle.y, toe.x - ankle.x);
   ctx.save(); ctx.translate(ankle.x, ankle.y); ctx.rotate(a);
   // 脚踝与脚背留在裤脚和脚蹼之间，不能让小腿直接接叶片。
   path(ctx, [['moveTo', -2, -3.4], ['lineTo', 7, -3], ['quadraticCurveTo', 11, -3, 13, .8],
     ['lineTo', 11, 3.9], ['lineTo', 3, 3.5], ['lineTo', -2, 2.8], ['closePath']], far ? '#8d9388' : '#b3ad95');
-  const flutter = Math.sin(time * 5.7 - ankle.x * .045) * (1.1 + effort * 2.1);
+  const flutter = Math.max(-1, Math.min(1, bend || 0)) * 4;
   path(ctx, [['moveTo', 7, -3], ['quadraticCurveTo', 16, -5, 29, -5 + flutter],
     ['lineTo', 31, 4.4 + flutter], ['quadraticCurveTo', 21, 5, 11, 3.7],
     ['quadraticCurveTo', 6, 1.5, 7, -3], ['closePath']],
@@ -69,12 +69,11 @@ function fin(ctx, ankle, toe, time, effort, far) {
   ctx.restore();
 }
 
-function leg(ctx, hip, knee, ankle, toe, far, time, effort) {
+function leg(ctx, hip, knee, ankle, toe, far, bend) {
   const cuff = mix(knee, ankle, .77);
   const colors = far ? ['#334e64', '#253e55', '#1d3349'] : ['#57748b', '#3a5673', '#263e58'];
   fabricLimb(ctx, hip, knee, cuff, [7.6, 5.9, 4.2], colors);
   const n = normal(knee, ankle), nk = normal(hip, knee);
-  const skinTop = mix(knee, ankle, .82);
   path(ctx, [['moveTo', ...Object.values(offset(cuff, n, -3.6))], ['lineTo', ...Object.values(offset(ankle, n, -2.7))],
     ['lineTo', ...Object.values(offset(ankle, n, 2.7))], ['lineTo', ...Object.values(offset(cuff, n, 3.6))], ['closePath']], far ? '#939889' : '#b9b39b');
   const rollBottom = mix(knee, ankle, .85);
@@ -83,7 +82,7 @@ function leg(ctx, hip, knee, ankle, toe, far, time, effort) {
   line(ctx, [offset(rollBottom, n, -4.1), offset(rollBottom, n, 4.1)], far ? '#263e50' : '#415a70', .8);
   line(ctx, [offset(mix(hip, knee, .5), nk, -5.2), offset(knee, nk, -3.2), offset(mix(knee, cuff, .3), n, -3.5)], far ? '#3a5265' : '#61798b', .65);
   line(ctx, [offset(knee, nk, 3), add(knee, -2, 0), offset(mix(knee, cuff, .17), n, 2.8)], far ? '#213a4e' : '#2e4862', .8);
-  fin(ctx, ankle, toe, time, effort, far);
+  fin(ctx, ankle, toe, bend, far);
 }
 
 function hand(ctx, elbow, wrist, far, grasp = 0) {
@@ -106,32 +105,6 @@ function arm(ctx, shoulder, elbow, wrist, far, grasp) {
   line(ctx, [mix(cuff, wrist, .1), wrist], far ? '#909386' : '#b5ad92', 4.5);
   line(ctx, [add(elbow, -2, -1), add(elbow, 2, 2), add(elbow, 5, 1)], far ? '#28465a' : '#3c566c', .9);
   hand(ctx, elbow, wrist, far, grasp);
-}
-
-function ribbon(ctx, origin, time, effort, far, current, projection = 1) {
-  const points = [], length = (far ? 53 : 66) * Math.max(.08, projection);
-  const flow = .6 + effort * .4;
-  for (let i = 0; i <= 16; i++) {
-    const s = i / 16;
-    // 行波从肩传到尾端；根部固定，末端在波峰后滞后摆动。
-    const wave = Math.sin(time * (2.1 + effort * .5) - s * 6.1 + (far ? 1.4 : 0));
-    const water = current ? Math.sin(time * .93 - s * 3.8) * 4 * s : 0;
-    points.push({ x: origin.x - s * length,
-      y: origin.y - Math.sin(s * Math.PI * .75) * (9 + flow * 8) + wave * (1 + s * s * 5.5) + water,
-      w: (far ? 2.1 : 3.5) * (1 - s * .22) });
-  }
-  const top = [], bottom = [];
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i], n = normal(points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]);
-    top.push(offset(p, n, p.w)); bottom.push(offset(p, n, -p.w));
-  }
-  ctx.beginPath(); ctx.moveTo(top[0].x, top[0].y);
-  top.slice(1).forEach(p => ctx.lineTo(p.x, p.y));
-  bottom.reverse().forEach(p => ctx.lineTo(p.x, p.y)); ctx.closePath();
-  ctx.fillStyle = gradient(ctx, add(origin, 0, -21), add(origin, 0, 5), far ? ['#b1c0bd', '#809899'] : ['#f0eee0', '#c8d2cb', '#9faeaa']); ctx.fill();
-  line(ctx, top.slice(1), far ? '#b6c5c1' : '#f2f1e4', .65);
-  const end = points[16], pre = points[15], n = normal(pre, end);
-  for (let i = -1; i <= 1; i++) line(ctx, [offset(end, n, i), add(offset(end, n, i), -1.5, -.1)], far ? '#a5b7b3' : '#dedfd2', .45);
 }
 
 function torso(ctx, p, time, effort) {
@@ -214,25 +187,19 @@ function head(ctx, p, time) {
   ctx.restore();
 }
 
-function drawProfile(ctx, pose, options = {}) {
-  // 转身只投影骨骼距离，保留衣服和头的横截面；不能把整张人物压成一条线。
-  const p = { ...pose }, projection = pose.turnWidth ?? 1;
-  for (const [key, value] of Object.entries(pose)) {
-    if (value && typeof value === 'object' && 'x' in value) p[key] = { x: value.x * projection, y: value.y };
-  }
+export function drawCharacter(ctx, pose, options = {}) {
+  const p = pose;
   const time = options.time ?? 0, effort = pose.effort ?? 0;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   const farHip=add(p.hip,0,-2.6), nearHip=add(p.hip,-1,3.8);
   const farShoulder=add(p.chest,1,-5), nearShoulder=add(p.chest,-1,2.5);
-  leg(ctx,farHip,p.farKnee,p.farAnkle,p.farToe,true,time,effort);
+  leg(ctx,farHip,p.farKnee,p.farAnkle,p.farToe,true,p.farFinBend);
   arm(ctx,farShoulder,p.farElbow,p.farHand,true,p.reach||0);
-  ribbon(ctx,add(p.neck,-5,-4),time,effort,true,options.current,projection);
-  leg(ctx,nearHip,p.nearKnee,p.nearAnkle,p.nearToe,false,time,effort);
+  leg(ctx,nearHip,p.nearKnee,p.nearAnkle,p.nearToe,false,p.nearFinBend);
   torso(ctx,p,time,effort);
   head(ctx,p,time);
   arm(ctx,nearShoulder,p.nearElbow,p.nearHand,false,p.reach||0);
   // 毛巾绕过后颈，近端压住肩部，在颈根固定而非悬空的飘带。
-  ribbon(ctx,add(p.neck,-3,-6),time,effort,false,options.current,projection);
   path(ctx,[['moveTo',p.neck.x-2,p.neck.y-8],['quadraticCurveTo',p.neck.x-6,p.neck.y-3,p.chest.x-3,p.chest.y-5],
     ['lineTo',p.chest.x-5,p.chest.y-1],['quadraticCurveTo',p.neck.x-1,p.neck.y+2,p.neck.x+2,p.neck.y-4],['closePath']], '#d3d9cc');
   if (p.action !== 'reach' && p.action !== 'rescue') {
@@ -248,57 +215,4 @@ function drawProfile(ctx, pose, options = {}) {
     new Set(bones.flat()).forEach(key=>ellipse(ctx,p[key],1.35,1.35,'#f0d89b'));
   }
   ctx.restore();
-}
-
-// 回身中段单独画正面缩身姿态。侧身与正面交接，避免整体横向压扁后消失。
-// 这是二维的补间视图，正反面共用对称轮廓，因此跨过换向点不跳帧。
-function drawTurnFront(ctx, pose, options) {
-  const time = options.time ?? 0;
-  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  const sway=Math.sin(time*1.6)*.8;
-  for(const side of [-1,1]) {
-    const hip={x:side*5,y:17},knee={x:side*18,y:33},ankle={x:side*22,y:13},toe={x:side*24,y:5};
-    leg(ctx,hip,knee,ankle,toe,side===-1,time,.25);
-  }
-  // 两条毛巾尾端从肩后散开，随转身向两侧折叠。
-  for(const side of [-1,1]) {
-    ctx.save();ctx.scale(side,1);
-    path(ctx,[['moveTo',8,-13],['quadraticCurveTo',22,-25+sway,35,-21+sway],['lineTo',36,-17+sway],
-      ['quadraticCurveTo',22,-20+sway,10,-8],['closePath']],side===1?'#dce2d6':'#bdcbc4');ctx.restore();
-  }
-  path(ctx,[['moveTo',-9,-12],['quadraticCurveTo',-17,-5,-13,12],['lineTo',-10,22],
-    ['quadraticCurveTo',0,25,10,22],['lineTo',13,12],['quadraticCurveTo',17,-5,9,-12],['closePath']],
-  gradient(ctx,{x:-14,y:0},{x:14,y:8},['#405e77','#6c8597','#405e77']));
-  for(const side of [-1,1]) {
-    const shoulder={x:side*10,y:-6},elbow={x:side*23,y:8},wrist={x:side*14,y:19};
-    arm(ctx,shoulder,elbow,wrist,side===-1,1);
-    line(ctx,[{x:side*4,y:4},{x:side*10,y:4}], '#8b9ba2',.65);
-  }
-  line(ctx,[{x:0,y:-6},{x:0,y:22}], '#8c9c9e',.75);
-  for(let i=0;i<3;i++)ellipse(ctx,{x:0,y:i*5+4},.8,.8,'#bfc1aa');
-  ellipse(ctx,{x:0,y:-16},5,8,'#a8ac98');
-  path(ctx,[['moveTo',-10,-15],['quadraticCurveTo',-6,-11,0,-10],['quadraticCurveTo',6,-11,10,-15],
-    ['lineTo',11,-10],['quadraticCurveTo',4,-3,0,-5],['quadraticCurveTo',-4,-3,-11,-10],['closePath']], '#dce0d3');
-  ctx.save();ctx.translate(0,-27);
-  ellipse(ctx,{x:0,y:0},11.3,14.4,gradient(ctx,{x:-12,y:0},{x:12,y:0},['#9ca692','#c5bea3','#9ca692']));
-  path(ctx,[['moveTo',-11,0],['quadraticCurveTo',-15,-13,-5,-16],['quadraticCurveTo',0,-18,5,-16],
-    ['quadraticCurveTo',15,-13,11,0],['lineTo',8,-7],['quadraticCurveTo',0,-11,-8,-7],['closePath']],
-    gradient(ctx,{x:0,y:-17},{x:0,y:0},['#ebeee1','#becdc8']));
-  for(const side of [-1,1]) {
-    ellipse(ctx,{x:side*11.5,y:2},2.4,3.5,'#bc9453');
-    ellipse(ctx,{x:side*5.5,y:0},5,5.8,'#2b4348');
-    ellipse(ctx,{x:side*5.5,y:-.2},3.7,4.4,'#9cae9f');
-  }
-  line(ctx,[{x:-2,y:-1},{x:2,y:-1}],'#2b4348',1.8);
-  ellipse(ctx,{x:0,y:9},3.1,2,'#324a4d');ctx.restore();
-  ctx.fillStyle='#b7b79c';ctx.fillRect(-4.5,10,9,6.5);
-  ctx.fillStyle='#43595a';ctx.fillRect(-3,11.5,6,3);
-  ctx.restore();
-}
-
-export function drawCharacter(ctx, pose, options = {}) {
-  const t = Math.max(0,Math.min(1,(.55-(pose.turnWidth??1))/.43));
-  const frontal = t*t*(3-2*t);
-  if(frontal<1){ctx.save();ctx.globalAlpha*=1-frontal;drawProfile(ctx,pose,options);ctx.restore();}
-  if(frontal>0){ctx.save();ctx.globalAlpha*=frontal;drawTurnFront(ctx,pose,options);ctx.restore();}
 }

@@ -14,9 +14,9 @@ const limb = (origin, length, angle) => point(origin.x + Math.cos(angle) * lengt
 
 export const ACTIONS = [
     { id: 'idle', label: '悬停', description: '轻扫手掌，屈膝悬浮；毛巾慢半拍。', duration: 6 },
-    { id: 'swim', label: '起游 · 踢水', description: '先收腿蓄力，再交替踢水；每次推进之间留一口气。', duration: 6.8 },
-    { id: 'glide', label: '收腿 · 滑行', description: '一次发力后收小动作，让惯性把身体送出去。', duration: 6 },
-    { id: 'turn', label: '回身', description: '先回头、收手屈膝，再扭肩换向、展开。', duration: 6.2 },
+    { id: 'swim', label: '起游 · 踢水', description: '髋部带动小幅交替踢水，脚蹼压水后放松回收。', duration: 6.8 },
+    { id: 'glide', label: '伸展 · 滑行', description: '停止踢水，双腿舒展，让惯性把身体送出去。', duration: 6 },
+    { id: 'turn', label: '侧身换向', description: '稍稍收势减速，侧面顺切换向，再重新发力。', duration: 6.2 },
     { id: 'ascend', label: '上浮', description: '头肩先抬，髋部随后，脚蹼向下压水。', duration: 5.8 },
     { id: 'descend', label: '下潜', description: '先探头压肩，再收腹提膝，沿斜线下潜。', duration: 5.8 },
     { id: 'brake', label: '制动', description: '手掌展开兜水，屈膝放大阻力，再回到悬停。', duration: 5.8 },
@@ -125,22 +125,33 @@ export function updateMotion(state, dt, input = {}) {
     }
     state.boost = !!input.boost;
     if (state.turning) {
-        state.turn = Math.min(1, state.turn + dt / .96);
-        if (state.turn > .5) state.facing = state.targetFacing;
+        state.turn = Math.min(1, state.turn + dt / .56);
+        if (state.turn >= .5 && state.facing !== state.targetFacing) {
+            state.facing = state.targetFacing;
+            // Mirroring a pitched side view also mirrors its pitch. Preserve the
+            // existing vertical aim at the cut instead of pitching through camera.
+            state.angle = -state.angle;
+            state._pose.bodyAngle = -state._pose.bodyAngle;
+        }
         if (state.turn >= 1) state.turning = false;
-        drive.strength *= .35;
+        drive.strength *= state.turn < .5 ? 0 : .65;
     }
     const targetEffort = drive.strength * (state.boost ? 1.35 : 1);
-    state.effort = approach(state.effort, targetEffort, targetEffort > state.effort ? 4.8 : 2.9, dt);
+    state.effort = approach(state.effort, targetEffort, targetEffort > state.effort ? 4.2 : 5.2, dt);
     state.brake = approach(state.brake, drive.brake, 7.5, dt);
     state.reach = approach(state.reach, drive.reach, 6.5, dt);
     state._vertical = approach(state._vertical, drive.vertical, 3.5, dt);
     // Continuous oscillator: changing speed changes its derivative, never its phase.
-    state.phase += dt * TAU * (.23 + .8 * Math.min(1.3, state.effort));
-    state.stroke = .25 + .75 * Math.pow(Math.max(0, Math.sin(state.phase)), 2);
-    const thrust = 96 * state.effort * (.42 + .58 * state.stroke);
+    state.phase += dt * TAU * (.18 + .52 * Math.min(1.3, state.effort));
+    // Each downstroke contributes a pulse. Reuse the previous solved ankle sweep
+    // (one simulation step old), rather than inventing an unrelated propulsion sine.
+    state.stroke = clamp(state._pose.kick.near.power + state._pose.kick.far.power, 0, 1);
+    const preparingCut = state.turning && state.turn < .5;
+    const thrust = preparingCut ? 0 : 116 * state.effort * (.12 + .88 * state.stroke);
     const dlen = Math.max(1, Math.hypot(drive.x, drive.y));
-    const drag = .63 + state.brake * 3.3 + (state.turning ? 1.15 : 0);
+    // Lose the old forward drift before the side-view cut; do not reverse or
+    // teleport velocity when the facing bit changes.
+    const drag = .63 + state.brake * 3.3 + (preparingCut ? 12 : state.turning ? 2 : 0);
     const damping = Math.exp(-drag * dt);
     state.vx = (state.vx + drive.x / dlen * thrust * dt) * damping;
     state.vy = (state.vy + drive.y / dlen * thrust * dt) * damping;
@@ -153,9 +164,31 @@ export function updateMotion(state, dt, input = {}) {
     state.angle = approach(state.angle, clamp(desiredAngle, -1.1, 1.1), 2.4, dt);
     const target = targetPose(state);
     const alpha = 1 - Math.exp(-12 * dt);
-    for (const key of pointKeys) state._pose[key] = lerpPoint(state._pose[key], target[key], alpha);
+    const legPoints = new Set(['nearKnee', 'nearAnkle', 'nearToe', 'farKnee', 'farAnkle', 'farToe']);
+    for (const key of pointKeys) if (!legPoints.has(key)) state._pose[key] = lerpPoint(state._pose[key], target[key], alpha);
     for (const key of ['bodyAngle', 'effort', 'reach', 'breath']) state._pose[key] = approach(state._pose[key], target[key], 8, dt);
-    // Projected turn width must cross zero with facing, otherwise a half-turned body jumps.
+    // Smooth joint angles before forward kinematics. Independently smoothing the
+    // knee and ankle positions can invert a nearly straight knee during a blend.
+    for (const side of ['near', 'far']) {
+        const oldAnkle = state._pose[side + 'Ankle'];
+        const oldHip = state._pose._legHip[side];
+        const k = state._pose.kick[side], desired = target.kick[side];
+        for (const name of ['hipAngle', 'kneeFlex', 'finAngle']) k[name] = approach(k[name], desired[name], 14, dt);
+        const chain = solveLeg(state._pose.hip, side, k);
+        state._pose[side + 'Knee'] = chain.knee;
+        state._pose[side + 'Ankle'] = chain.ankle;
+        state._pose[side + 'Toe'] = chain.toe;
+        // Relative-to-hip velocity excludes body bobbing and world translation.
+        const vx = ((chain.ankle.x - chain.origin.x) - (oldAnkle.x - oldHip.x)) / dt;
+        const vy = ((chain.ankle.y - chain.origin.y) - (oldAnkle.y - oldHip.y)) / dt;
+        state._pose._legHip[side] = chain.origin;
+        k.ankleSweep = vy;
+        k.power = clamp(vy / 48, 0, 1);
+        const finNormal = { x: -Math.sin(k.finAngle), y: Math.cos(k.finAngle) };
+        const bending = clamp(-(vx * finNormal.x + vy * finNormal.y) / 58, -1, 1);
+        state._pose[side + 'FinBend'] = approach(state._pose[side + 'FinBend'], bending, 13, dt);
+    }
+    // Deliberate side-view match cut: no horizontal collapse and no front view.
     for (const key of ['flip', 'turnWidth', 'phase', 'action', 'turn', 'grip']) state._pose[key] = target[key];
     return state;
 }
@@ -196,10 +229,10 @@ function targetPose(s) {
     nearElbow = lerpPoint(nearElbow, point(13, 30), s.brake);
     nearHand = lerpPoint(nearHand, point(43, 36), s.brake);
     // Turn anticipation gathers the hands toward the chest before the body opens again.
-    nearElbow = lerpPoint(nearElbow, point(13, 16), turn);
-    nearHand = lerpPoint(nearHand, point(31, 8), turn);
-    farElbow = lerpPoint(farElbow, point(4, -21), turn);
-    farHand = lerpPoint(farHand, point(27, -19), turn);
+    nearElbow = lerpPoint(nearElbow, point(19, 18), turn * .65);
+    nearHand = lerpPoint(nearHand, point(40, 10), turn * .65);
+    farElbow = lerpPoint(farElbow, point(-4, -14), turn * .45);
+    farHand = lerpPoint(farHand, point(-17, -2), turn * .45);
 
     let grip = 0;
     if (s.action === 'rescue') {
@@ -217,36 +250,52 @@ function targetPose(s) {
 
     const leg = (offset, side) => {
         const phase = p + offset;
-        // Hips lead, knees soften after the stroke, feet trail. Opposite legs never lock.
-        const kick = Math.sin(phase) * .33 * effort;
-        const recovery = Math.pow(Math.max(0, Math.sin(phase - .65)), 2) * .43 * effort;
-        const floatSweep = Math.sin(t * 1.5 + offset);
-        const thighAngle = Math.PI - .10 - kick - .19 * idle - floatSweep * idle * .055 - turn * .68 - s.brake * .47;
-        const knee = limb(point(hip.x - 1, hip.y + side * 4), 32, thighAngle);
-        const calfAngle = Math.PI + .06 + recovery + .35 * idle + Math.sin(t * 1.5 + offset - .7) * idle * .10 + turn * .95 + s.brake * .53 - glide * .13;
-        const ankle = limb(knee, 30, calfAngle);
-        const toeAngle = Math.PI + .10 + Math.sin(phase - 1.05) * effort * .22 + .15 * idle;
-        const toe = limb(ankle, 12, toeAngle);
-        return { knee, ankle, toe };
+        const e = Math.min(1.25, effort), amplitude = .22 * e;
+        // Compact standard flutter kick, not a cycling/modified-flutter hybrid.
+        // The thigh starts the downstroke. Small positive knee flexion lets the
+        // heel trail, then releases into extension as that stroke completes.
+        const hipAngle = Math.PI - .03 - Math.sin(phase) * amplitude
+            - idle * .08 + Math.sin(t * 1.3 + offset) * idle * .018
+            - turn * .10 - s.brake * .20;
+        const kneeFlex = .075 + e * (.08 + .08 * Math.cos(phase))
+            + idle * .10 + turn * .18 + s.brake * .30;
+        const calfAngle = hipAngle + kneeFlex;
+        // Extended ankle, with a small change of pitch at stroke reversal. The
+        // tip's flexible bend is solved later from actual ankle sweep velocity.
+        const drivingFinAngle = Math.PI + .17 * e * Math.cos(phase - .18);
+        const finAngle = mix(calfAngle + .025, drivingFinAngle, Math.min(1, e * 2));
+        const data = { hipAngle, kneeFlex, finAngle, power: 0, ankleSweep: 0 };
+        return { ...solveLeg(hip, side, data), data };
     };
-    const nearLeg = leg(0, 1), farLeg = leg(Math.PI, -1);
-    // Slight stagger preserves both legs in the small gameplay silhouette.
-    farLeg.knee.x += 3; farLeg.ankle.x += 5; farLeg.toe.x += 5;
-    const projected = s.turning ? Math.cos(s.turn * Math.PI) * s.fromFacing : s.facing;
+    const nearLeg = leg(0, 'near'), farLeg = leg(Math.PI, 'far');
     return {
         hip, chest, neck, head, nearElbow, nearHand, farElbow, farHand,
         nearKnee: nearLeg.knee, nearAnkle: nearLeg.ankle, nearToe: nearLeg.toe,
         farKnee: farLeg.knee, farAnkle: farLeg.ankle, farToe: farLeg.toe,
-        bodyAngle: s.angle + Math.sin(p - .35) * effort * .012 - turn * .09 * s.facing,
-        flip: projected < 0 ? -1 : 1,
-        turnWidth: Math.abs(projected), turn, effort, phase: p, action: s.action,
+        bodyAngle: s.angle + Math.sin(p - .35) * effort * .009,
+        flip: s.facing,
+        turnWidth: 1, turn, effort, phase: p, action: s.action,
         reach: s.reach, grip, breath: .5 + .5 * Math.sin(t * 1.65),
+        nearFinBend: 0, farFinBend: 0,
+        kick: { near: nearLeg.data, far: farLeg.data },
+        _legHip: { near: nearLeg.origin, far: farLeg.origin },
     };
+}
+
+function solveLeg(hip, side, angles) {
+    // These are also the renderer's two hip anchors; do not nudge individual joints.
+    const origin = point(hip.x + (side === 'near' ? -1 : 0), hip.y + (side === 'near' ? 3.8 : -2.6));
+    const knee = limb(origin, 32, angles.hipAngle);
+    const ankle = limb(knee, 30, angles.hipAngle + angles.kneeFlex);
+    const toe = limb(ankle, 12, angles.finAngle);
+    return { origin, knee, ankle, toe };
 }
 
 export function getPose(state) {
     // Return a detached pose: renderers may transform points without feeding errors back.
     const pose = { ...state._pose };
     for (const key of pointKeys) pose[key] = { ...pose[key] };
+    pose.kick = { near: { ...pose.kick.near }, far: { ...pose.kick.far } };
+    delete pose._legHip;
     return pose;
 }
