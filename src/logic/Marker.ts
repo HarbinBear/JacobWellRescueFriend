@@ -3,6 +3,7 @@ import { input, state } from '../core/state';
 import { ExtractionEnabled, findNearbyPickupTarget, performPickupTarget } from '../extraction';
 import { findNearbyOxygenTank, startInstallTank } from './OxygenTank';
 import { canUseRopeWheel, refreshRopeWheelAim } from './RopeWheel';
+import { pickupReachFailure, pickupReachMessage } from '../extraction/logic/PickupReach';
 
 type Pickup = NonNullable<ReturnType<typeof findNearbyPickupTarget>>;
 export type DiveSupply = { kind: 'oxygen'; id: number } | { kind: 'pickup'; item: Pickup };
@@ -30,14 +31,16 @@ export function updateWheelButtonVisibility() {
 
 export function performDiveSupply(selected: DiveSupply) {
     const actual = canUseRopeWheel() ? getDiveSupply() : null;
-    if (!actual || actual.kind !== selected.kind) return false;
+    if (!actual || actual.kind !== selected.kind) {
+        const point = selected.kind === 'pickup' ? selected.item : state.mazeRescue?.oxygenTanks?.find(tank => tank.id === selected.id && !tank.consumed);
+        const reason = point && pickupReachFailure(point);
+        if (reason) state.interaction.feedback = { point: { x: point!.x, y: point!.y }, text: pickupReachMessage(reason), success: false, timer: 80 };
+        return false;
+    }
     if (actual.kind === 'oxygen' && selected.kind === 'oxygen' && actual.id === selected.id) {
         const tank = state.mazeRescue?.oxygenTanks?.find(tank => tank.id === actual.id && !tank.consumed);
         if (!tank) return false;
-        startInstallTank(tank.id);
-        tank.holdProgress = 1;
-        tank.isBeingInstalled = true;
-        return true;
+        return startInstallTank(tank.id);
     }
     if (actual.kind === 'pickup' && selected.kind === 'pickup' &&
         actual.item.kind === selected.item.kind && actual.item.id === selected.item.id) {

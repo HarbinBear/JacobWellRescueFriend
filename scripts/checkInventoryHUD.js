@@ -24,14 +24,15 @@ function load(file) {
     new Function('exports', 'require', code)(exports, name => load(path.posix.normalize(path.posix.join(path.posix.dirname(file), name))));
     return exports;
 }
-const { CONFIG } = load('core/config'), { state } = load('core/state');
+const { CONFIG } = load('core/config'), { state, player } = load('core/state');
 const { ensureExtractionState } = load('extraction/core/ExtractionState');
 const pickup = load('extraction/logic/ItemPickup'), hud = load('extraction/render/InventoryHUD');
 // The old retreat layout keys intentionally stay absent.
 assert.equal(CONFIG.maze.retreatBtnXRatio, undefined);
 assert.equal(CONFIG.maze.retreatBtnYRatio, undefined);
 state.screen = 'mazeRescue';
-state.mazeRescue = { phase: 'play', relics: Array.from({ length: 5 }, (_, i) => ({ id: i + 1, kind: 'fishhook', x: 100, y: 200 })) };
+Object.assign(player, { x: 100, y: 180 });
+state.mazeRescue = { phase: 'play', mazeMap: Array.from({ length: 5 }, () => Array(5).fill(0)), mazeWalls: [], mazeRows: 5, mazeCols: 5, mazeTileSize: 100, relics: Array.from({ length: 5 }, (_, i) => ({ id: i + 1, kind: 'fishhook', x: 100, y: 200 })) };
 const ex = ensureExtractionState();
 ex.bag.maxSlots = 4; ex.bag.items = [null, null, null, null];
 ex.diveSession.pickedRelicIds = [];

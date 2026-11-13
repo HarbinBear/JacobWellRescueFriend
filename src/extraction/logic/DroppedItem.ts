@@ -12,9 +12,9 @@
 // - dive 钩子 onDiveStart / onDiveEnd 调 resetDroppedItems()
 
 import { state, player } from '../../core/state';
-import { CONFIG } from '../../core/config';
 import { getItemDef } from '../core/ExtractionRegistry';
 import { addToBag, canFitInBag } from './Inventory';
+import { PICKUP_REACH, pickupReachFailure, pickupReachDistance } from './PickupReach';
 
 // =============================================
 // 类型 + 容器
@@ -87,8 +87,8 @@ export function findNearbyDroppedItem(): DroppedItem | null {
     let best: DroppedItem | null = null;
     let bestD = range;
     for (const it of _items) {
-        const d = Math.hypot(player.x - it.x, player.y - it.y);
-        if (d < bestD) {
+        const d = pickupReachDistance(it);
+        if (d <= bestD && !pickupReachFailure(it)) {
             bestD = d;
             best = it;
         }
@@ -112,6 +112,8 @@ export interface PickupDroppedResult {
 export function pickupDroppedItem(id: number): PickupDroppedResult {
     const it = findDroppedItemById(id);
     if (!it) return { ok: false, reason: 'notFound' };
+    const reachFailure = pickupReachFailure(it);
+    if (reachFailure) return { ok: false, reason: reachFailure };
     if (!canFitInBag(it.slots)) return { ok: false, reason: 'bagFull' };
 
     const bagItem = addToBag(it.itemId, it.condition);
@@ -132,6 +134,5 @@ export function pickupDroppedItem(id: number): PickupDroppedResult {
 // =============================================
 
 function pickupRange(): number {
-    const cfg: any = (CONFIG as any).extraction;
-    return (cfg && cfg.pickupRange) || 180;
+    return PICKUP_REACH;
 }

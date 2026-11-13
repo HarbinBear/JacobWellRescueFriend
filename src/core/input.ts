@@ -4,6 +4,7 @@ import { exitContinuousWorld, isWorldNavigationOpen, openWorldNavigation, closeW
 import { worldTouchStart, worldTouchMove, worldTouchEnd, cancelWorldTouches } from '../world/continuous/WorldHUD';
 import { updateSemiAutoJoystick, releaseSemiAutoDrive } from '../logic/SemiAutoDrive';
 import { resetDriveInput } from '../logic/DriveMode';
+import { beginRescueLink, cancelRescueLink } from '../logic/RescueLink';
 import { CONFIG } from './config';
 import { unlockAdaptiveMusic } from '../audio/AdaptiveMusic';
 import { state, input, touches, player } from './state';
@@ -244,8 +245,7 @@ export function cancelAllInput(preserveWorldTouches = false): void {
     resetKeyboard();
     supplyTouch = null; attackTouchId = null; mazeRescueTouchId = null; abandonTouchId = null;
     if (state.mazeRescue) {
-        state.mazeRescue.npcRescueHolding = false;
-        state.mazeRescue.npcRescueTouchId = null;
+        cancelRescueLink();
         state.mazeRescue.retreatHolding = false;
         state.mazeRescue.abandonHolding = false;
     }
@@ -679,10 +679,8 @@ export function initInput(onReset, onArena?, onMaze?, onMazeReplay?, onMazeDive?
                     const worldDist = Math.hypot(player.x - state.npc.x, player.y - state.npc.y);
                     if (screenDist < 60 && worldDist < CONFIG.maze.npcRescueRange) {
                         if (maze.npcStunned && Date.now() - (maze.npcStunnedAt || 0) < 450) continue;
-                        mazeRescueTouchId = t.identifier;
-                        maze.npcRescueHolding = true;
-                        maze.npcRescueHoldStart = Date.now();
-                        maze.npcRescueTouchId = t.identifier;
+                        cancelInteraction();
+                        if (beginRescueLink(t.identifier)) mazeRescueTouchId = t.identifier;
                         continue;
                     }
                 }
@@ -1479,8 +1477,7 @@ function handleTouchEnd(changedTouches) {
         if (t.identifier === mazeRescueTouchId) {
             mazeRescueTouchId = null;
             if (state.mazeRescue) {
-                state.mazeRescue.npcRescueHolding = false;
-                state.mazeRescue.npcRescueTouchId = null;
+                cancelRescueLink();
             }
         }
         // 迷宫撤离长按松手

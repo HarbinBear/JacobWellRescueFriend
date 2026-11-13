@@ -18,7 +18,9 @@
 // - 发现时推两条 hint：(a) 普通"发现 · 名字" (b) 若是总图鉴首次发现则额外推一条"新图鉴 +1"金色小字
 
 import { CONFIG } from '../core/config';
-import { state, player } from '../core/state';
+import { state } from '../core/state';
+import { getPlayerTorch } from '../render/LaotangPlayer';
+import { isLineOfSight } from '../world/Visibility';
 import { srand, setActiveSeededRandom, clearActiveSeededRandom } from '../core/SeededRandom';
 import { checkMazeCollision } from './Collision';
 
@@ -327,7 +329,8 @@ export function updateRelicDiscovery() {
     if (!maze) return;
     const relics: Relic[] = (maze as any).relics || [];
     if (relics.length === 0) return;
-    if (!state.flashlightOn) return;
+    if (!state.flashlightOn || ((maze as any).continuous && (maze as any).continuous.wet <= .3)) return;
+    const torch = getPlayerTorch();
 
     const c = cfg();
     const radius: number = c.discoverRadius ?? 110;
@@ -352,15 +355,16 @@ export function updateRelicDiscovery() {
 
     for (const relic of relics) {
         if (discoveredSet.has(relic.id)) continue;
-        const dx = relic.x - player.x;
-        const dy = relic.y - player.y;
+        const dx = relic.x - torch.x;
+        const dy = relic.y - torch.y;
         const dist = Math.hypot(dx, dy);
         if (dist > radius) continue;
         const targetAngle = Math.atan2(dy, dx);
-        let diff = targetAngle - player.angle;
+        let diff = targetAngle - torch.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) > fovHalf) continue;
+        if (!isLineOfSight(torch.x, torch.y, relic.x, relic.y, radius)) continue;
 
         // 通过所有检查，记录为"已发现"
         discovered.push(relic.id);

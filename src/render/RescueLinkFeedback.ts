@@ -1,10 +1,11 @@
 import { CONFIG } from '../core/config';
 import { state, player } from '../core/state';
+import { getRescueWorkPose } from '../logic/RescueLink';
 import { ctx, logicW, logicH } from './Canvas';
 import { cutPanel, TAPE } from './TapeDeckVisual';
 
 /** Read the interaction itself, so cancelling cannot leave an animated false success. */
-export function getRescueLinkFeedback(now = Date.now()): { mode: 'stun_ready' | 'stun_holding' | 'stunned' | 'ready' | 'holding' | 'secured'; progress: number; alpha: number } | null {
+export function getRescueLinkFeedback(now = Date.now()): { mode: 'approach' | 'stun_ready' | 'stun_holding' | 'stunned' | 'ready' | 'holding' | 'secured'; progress: number; alpha: number } | null {
     const maze = state.mazeRescue;
     if (!maze || maze.phase !== 'play' || !state.npc.active) return null;
     if (maze.npcRescued) {
@@ -13,15 +14,16 @@ export function getRescueLinkFeedback(now = Date.now()): { mode: 'stun_ready' | 
             ? { mode: 'secured', progress: 1, alpha: Math.min(1, (4 - age) / .7) } : null;
     }
     if (Math.hypot(player.x - state.npc.x, player.y - state.npc.y) >= CONFIG.maze.npcRescueRange) return null;
-    if (!maze.npcStunned) {
-        return { mode: maze.npcRescueHolding ? 'stun_holding' : 'stun_ready',
-            progress: maze.npcRescueHolding ? Math.max(0, Math.min(1, (now - maze.npcRescueHoldStart) / (1000 * CONFIG.maze.npcStunHoldDuration))) : 0, alpha: .95 };
+    const work = getRescueWorkPose();
+    if (work?.phase === 'approach') return { mode: 'approach', progress: 0, alpha: .95 };
+    if (!maze.npcStunned || work?.kind === 'stun') {
+        return { mode: maze.npcRescueHolding ? 'stun_holding' : 'stun_ready', progress: work?.progress || 0, alpha: .95 };
     }
     if (!maze.npcRescueHolding && now - (maze.npcStunnedAt || 0) < 1400) {
         return { mode: 'stunned', progress: 1, alpha: 1 };
     }
     return maze.npcRescueHolding
-        ? { mode: 'holding', progress: Math.max(0, Math.min(1, (now - maze.npcRescueHoldStart) / (1000 * CONFIG.maze.npcRescueHoldDuration))), alpha: 1 }
+        ? { mode: 'holding', progress: work?.progress || 0, alpha: 1 }
         : { mode: 'ready', progress: 0, alpha: .9 };
 }
 
@@ -64,7 +66,7 @@ export function drawRescueLinkFeedback(): void {
     ctx.font = 'bold 12px "PingFang SC", Arial'; ctx.fillStyle = locked ? TAPE.ink : TAPE.paper;
     const stunning = feedback.mode === 'stun_ready' || feedback.mode === 'stun_holding';
     const holding = feedback.mode === 'holding' || feedback.mode === 'stun_holding';
-    const titles = { stun_ready: '按住他 · 先敲晕', stun_holding: '先让舞池暂停一下',
+    const titles = { approach: '正在游近 · 松手可取消', stun_ready: '按住他 · 先敲晕', stun_holding: '先让舞池暂停一下',
         stunned: '咚。暂停成功。', ready: '再按住他 · 扣紧安全绳', holding: '扣紧了再松手', secured: '好，打包带走。' };
     ctx.fillText(titles[feedback.mode], x + w / 2, y + 15);
     ctx.save();
@@ -77,6 +79,9 @@ export function drawRescueLinkFeedback(): void {
         for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(fx - 5 + i * 4, y + 32); ctx.lineTo(fx - 5 + i * 4, y + 37); ctx.stroke(); }
         ctx.fillStyle = TAPE.paper; ctx.font = '9px "PingFang SC", Arial';
         ctx.fillText('短蓄力 · 松手可取消', x + w / 2, y + 53);
+    } else if (feedback.mode === 'approach') {
+        ctx.fillStyle = TAPE.paper; ctx.font = '10px "PingFang SC", Arial';
+        ctx.fillText('靠近后再出手', x + w / 2, y + 41);
     } else if (feedback.mode === 'stunned') {
         ctx.fillStyle = TAPE.paper; ctx.font = '10px "PingFang SC", Arial';
         ctx.fillText('松手，再按住绑绳', x + w / 2, y + 41);

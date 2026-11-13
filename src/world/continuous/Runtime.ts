@@ -1,3 +1,4 @@
+import { getPlayerMouth } from '../../render/LaotangPlayer';
 import { updateWorldAssets, worldAssetsBlocked } from './WorldAssets';
 import { ensureFishIdentities } from './FishIdentity';
 import { CONFIG } from '../../core/config';
@@ -16,7 +17,7 @@ import { updateAllFishEnemies, createFishEnemy, FishEnemy } from '../../logic/Fi
 import { updateOxygenTanks, triggerO2LossFlash } from '../../logic/OxygenTank';
 import { updateLifeDetector } from '../../logic/LifeDetector';
 import { updateRelicDiscovery } from '../../logic/Relic';
-import { updateRescueLink } from '../../logic/RescueLink';
+import { updateRescueLink, updateRescueApproach } from '../../logic/RescueLink';
 import { updateRescueTow } from '../../logic/RescueTow';
 import { isRescueTargetVisible } from '../../logic/NPCPerception';
 import { updateWheelButtonVisibility } from '../../logic/Marker';
@@ -166,7 +167,7 @@ function movePlayer() {
     const contactGap=groundGap-foot;
     const land=nearGround&&Math.abs(contactGap)<=10&&(w.grounded&&supportTarget>.10||supportTarget>.65)&&!circleCollision(player.x,player.y,16);
     if(w.panel||player.o2<=0&&w.headWet){input.move=0;input.speedUp=false;player.vx*=.6;}
-    const work=updateInteractionMovement();
+    const work=updateInteractionMovement()||updateRescueApproach();
     if(land) {
         if(!work) {
             let direction=0;
@@ -262,7 +263,7 @@ export function tickWorld() {
     const wasHeadWet=w.headWet,oldWet=w.wet;
     state.fx.shake*=.84;state.fx.redOverlay*=.96;
     updateBCDSystem(1/60);updateRopeMotion();movePlayer();w.wet=bodyWet(player.y);
-    const headY=player.y+Math.sin(player.angle)*24;
+    const headY=getPlayerMouth().y;
     if(!w.headWet&&headY>w.surfaceY+5)w.headWet=true;
     if(w.headWet&&headY<w.surfaceY-5)w.headWet=false;
     if(w.headWet!==wasHeadWet){resetBreathSystem();w.events.push({x:player.x,y:w.surfaceY,age:0,strength:clamp(Math.abs(player.vy)/5+.3),kind:'splash'});state.story2.dayHadAnyDive=true;nextSave=Math.min(nextSave,w.elapsed+.3);}

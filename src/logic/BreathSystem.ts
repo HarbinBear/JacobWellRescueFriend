@@ -13,6 +13,7 @@
 
 import { CONFIG } from '../core/config';
 import { state, player } from '../core/state';
+import { getPlayerMouth } from '../render/LaotangPlayer';
 import { playSFXLoop, stopSFXLoop, setSFXLoopParams } from '../audio/AudioManager';
 
 // =============================================
@@ -178,13 +179,7 @@ function shouldBeActive(): boolean {
 // 计算嘴部世界坐标
 // =============================================
 function getMouthPos(): { x: number; y: number } {
-    const mouthOffset = CONFIG.breath.mouthOffsetForward;
-    const cx = Math.cos(player.angle);
-    const sy = Math.sin(player.angle);
-    return {
-        x: player.x + cx * mouthOffset,
-        y: player.y + sy * mouthOffset,
-    };
+    return getPlayerMouth();
 }
 
 // =============================================

@@ -1,3 +1,4 @@
+import { drawLaotangHome } from './RenderLaotang';
 // 家场景渲染
 //
 // 渲染层级（从底到顶）：
@@ -427,7 +428,7 @@ function drawMan(cw: number, _ch: number, cameraX: number) {
     const m = home.actors.man;
     const sx = roomXToScreenXScaled(m.x, cameraX, cw);
     if (sx < -60 || sx > cw + 60) return;
-    drawSimpleHuman(sx, m.y, 1.0, '#3b3b46', '#c6a486');
+    drawLaotangHome(ctx, sx, m.y, home.timeInPhase / 18, m.pose === 'walk', m.targetX < m.x ? -1 : 1);
 }
 
 // ===========================================================

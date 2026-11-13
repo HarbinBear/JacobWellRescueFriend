@@ -4,6 +4,7 @@ import { CONFIG } from '../core/config';
 import { rayHitsRock, rockTrialCollision } from '../world/RockGeometry';
 import type { RockPoint } from '../world/RockGeometry';
 import { state, player } from '../core/state';
+import { getPlayerTorch } from '../render/LaotangPlayer';
 import { srand } from '../core/SeededRandom';
 import { getKarstTerrain, karstRay } from '../world/KarstTerrain';
 import { playSFX } from '../audio/AudioManager';
@@ -470,20 +471,21 @@ function lerpAngle(current: number, target: number, factor: number): number {
 }
 
 function isLampActive() {
-    return state.flashlightOn && (isMazeMode() || state.screen === 'fishArena' || player.y > 600);
+    return state.flashlightOn && (activeWorld() ? (world()?.wet || 0) > .3 : isMazeMode() || state.screen === 'fishArena' || player.y > 600);
 }
 
 function flashlightExposure(fish: FishEnemy, threshold: number, maxDistance = CONFIG.lightRange): number {
     if (!isLampActive()) return 0;
-    const dx = fish.x - player.x, dy = fish.y - player.y;
+    const torch = getPlayerTorch();
+    const dx = fish.x - torch.x, dy = fish.y - torch.y;
     const dist = Math.hypot(dx, dy);
     if (dist >= CONFIG.lightRange || dist > maxDistance) return 0;
     const halfFov = CONFIG.fov * Math.PI / 360;
-    const angle = Math.atan2(dy, dx) - player.angle;
+    const angle = Math.atan2(dy, dx) - torch.angle;
     const diff = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)));
     if (diff >= halfFov) return 0;
     const brightness = (1 - dist / CONFIG.lightRange) * (1 - diff / halfFov);
-    return brightness >= threshold && isLineOfSight(player.x, player.y, fish.x, fish.y, maxDistance) ? brightness : 0;
+    return brightness >= threshold && isLineOfSight(torch.x, torch.y, fish.x, fish.y, maxDistance) ? brightness : 0;
 }
 
 function isFlashlightHittingFish(fish: FishEnemy): boolean {
@@ -494,20 +496,21 @@ function isFlashlightHittingFish(fish: FishEnemy): boolean {
 /** The centre of the beam can light a surface even while the fish is outside the cone. */
 function illuminatedRockSpot(): RockPoint | null {
     if (!isLampActive()) return null;
-    const ux = Math.cos(player.angle), uy = Math.sin(player.angle);
+    const torch = getPlayerTorch();
+    const ux = Math.cos(torch.angle), uy = Math.sin(torch.angle);
     const range = Math.min(CONFIG.lightRange * .76, CFG().curious.glowRange);
     const maze = state.mazeRescue;
     let hit = range;
     const terrain=getKarstTerrain(isMazeMode()?maze:null);
-    if(terrain)hit=karstRay(terrain,player.x,player.y,ux,uy,range).distance;
+    if(terrain)hit=karstRay(terrain,torch.x,torch.y,ux,uy,range).distance;
     else if (isMazeMode() && maze?.caveRockRoom) {
-        for (const wall of maze.mazeWalls) hit = rayHitsRock(wall, player.x, player.y, ux, uy, hit);
+        for (const wall of maze.mazeWalls) hit = rayHitsRock(wall, torch.x, torch.y, ux, uy, hit);
     } else {
         const { map, tileSize } = getActiveMapContext();
         // Test actual beam contact along the ray without the fish collision radius.
         // The scan is shared by fish in this frame.
         for (let d = 8; d < range; d += 8) {
-            const x = player.x + ux * d, y = player.y + uy * d;
+            const x = torch.x + ux * d, y = torch.y + uy * d;
             const r = Math.floor(y / tileSize), c = Math.floor(x / tileSize);
             const cell = map[r]?.[c];
             if (cell === 2 || (cell && typeof cell === 'object' && Math.hypot(x - cell.x, y - cell.y) < cell.r)) {
@@ -518,7 +521,7 @@ function illuminatedRockSpot(): RockPoint | null {
     }
     if (hit < 48 || hit >= range) return null;
     // Keep the destination in the lit water next to the surface, with clearance to turn.
-    const x = player.x + ux * (hit - 30), y = player.y + uy * (hit - 30);
+    const x = torch.x + ux * (hit - 30), y = torch.y + uy * (hit - 30);
     return checkCollisionLocal(x, y) ? null : { x, y };
 }
 

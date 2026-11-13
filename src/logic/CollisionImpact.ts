@@ -20,6 +20,7 @@
 // 对外只暴露一个函数 triggerCollisionImpact(preVx, preVy, x, y)，由碰撞分支统一调用。
 
 import { CONFIG } from '../core/config';
+import { getPlayerMouth } from '../render/LaotangPlayer';
 import { state, player } from '../core/state';
 import { playSFX } from '../audio/AudioManager';
 import { triggerO2LossFlash } from './OxygenTank';
@@ -75,10 +76,8 @@ export function triggerCollisionImpact(preVx: number, preVy: number, x: number, 
     // 气泡起点从"撞击点"改为"嘴部世界坐标"，和\"气嘴被撞掉\"动画一致——
     // 视觉上气泡是从嘴前飞出来的气嘴处冒出，而不是撞击点四周随机散射
     try {
-        const mouthOffset: number = (CONFIG.breath as any)?.mouthOffsetForward ?? 22;
-        const mouthX = player.x + Math.cos(player.angle) * mouthOffset;
-        const mouthY = player.y + Math.sin(player.angle) * mouthOffset;
-        spawnImpactBurst(mouthX, mouthY, strength);
+        const mouth = getPlayerMouth();
+        spawnImpactBurst(mouth.x, mouth.y, strength);
     } catch (e) {
         // 气泡生成失败不影响音效和氧气损失；兜底用撞击点
         try { spawnImpactBurst(x, y, strength); } catch (_) { /* noop */ }

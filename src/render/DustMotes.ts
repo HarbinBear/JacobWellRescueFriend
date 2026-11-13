@@ -5,6 +5,8 @@
 
 import { CONFIG } from '../core/config';
 import { state, player } from '../core/state';
+import { getPlayerTorch } from './LaotangPlayer';
+import { isLineOfSight } from '../world/Visibility';
 
 // ============ 配置接口 ============
 // 从 CONFIG.dust 读取，运行时可通过 GM 面板调整
@@ -166,7 +168,7 @@ export function drawDustLitLayer(
     const endCellY = Math.floor(viewB / cellSize);
 
     const t = _globalTime;
-    const pAngle = player.angle;
+    const torch = getPlayerTorch(), pAngle = torch.angle;
 
     for (let cy = startCellY; cy <= endCellY; cy++) {
         for (let cx = startCellX; cx <= endCellX; cx++) {
@@ -188,9 +190,9 @@ export function drawDustLitLayer(
                 const finalX = px + dx;
                 const finalY = py + dy;
 
-                // 计算与玩家的距离和角度
-                const relX = finalX - player.x;
-                const relY = finalY - player.y;
+                // 计算与手电镜头的距离和角度
+                const relX = finalX - torch.x;
+                const relY = finalY - torch.y;
                 const dist = Math.sqrt(relX * relX + relY * relY);
 
                 if (dist > maxDist * 1.1) continue; // 超出手电范围
@@ -219,6 +221,8 @@ export function drawDustLitLayer(
                 // 综合亮度
                 const brightness = distFade * angleFade * flashBoost;
                 if (brightness < 0.01) continue;
+                // 亮尘在遮罩之后合成，必须自己阻挡岩壁后方的散射。
+                if (!isLineOfSight(torch.x, torch.y, finalX, finalY, maxDist * 1.1)) continue;
 
                 // 尘埃大小（被照亮时略大）
                 const size = (baseSize + hashFloat(cx, cy, i * 3 + 100) * sizeVar) * (1 + brightness * 0.5);

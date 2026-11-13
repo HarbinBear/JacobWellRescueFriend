@@ -51,7 +51,12 @@ function load(file) {
     if (file in overrides) return overrides[file];
     if (cache.has(file)) return cache.get(file);
     if (!fs.existsSync(path.join(root, file + '.ts'))) file += '/index';
-    const result = compile(file, name => load(path.posix.normalize(path.posix.join(path.posix.dirname(file), name))));
+    const result = compile(file, name => {
+        // 生命周期运动断言隔离碰撞，但补给生成必须使用真实岩壁，避免测试瓶落入封闭格。
+        if (file === 'logic/OxygenTank' && name === './Collision') return compile('logic/Collision', dependency =>
+            load(path.posix.normalize(path.posix.join('logic', dependency))));
+        return load(path.posix.normalize(path.posix.join(path.posix.dirname(file), name)));
+    });
     cache.set(file, result);
     return result;
 }
@@ -183,6 +188,7 @@ try {
         if (name === './state') return core;
         if (name === './config') return { CONFIG };
         if (name === '../render/RenderMenu') return { getMenuButtonRects: () => [menuRect] };
+        if (name === '../logic/RescueLink') return load('logic/RescueLink');
         return idleSystems;
     });
     let selectedType;
@@ -200,13 +206,14 @@ try {
     // Real touch handlers: cancel a short wind-up, stun, release, then bind.
     const casualty = state.mazeRescue;
     casualty.phase = 'play';
-    player.x = state.npc.x - 35; player.y = state.npc.y;
+    player.x = state.npc.x - 27; player.y = state.npc.y;
     state.camera.x = state.npc.x; state.camera.y = state.npc.y;
     state.camera.swayX = state.camera.swayY = 0;
     const contact = { identifier: 91, clientX: CONFIG.screenWidth / 2, clientY: CONFIG.screenHeight / 2 };
     const press = () => handlers.start({ touches: [contact], changedTouches: [contact] });
     const release = () => handlers.end({ touches: [], changedTouches: [contact] });
     const link = load('logic/RescueLink');
+    const holdFrames = frames => { for (let i = 0; i < frames; i++) { now += 1000 / 60; link.updateRescueLink(); } };
     press(); player.vx = 9; player.vy = -9;
     const contactX = player.x, contactY = player.y;
     breathBuoyancy = .35; bcdBuoyancy = .65;
@@ -220,7 +227,7 @@ try {
     breathBuoyancy = bcdBuoyancy = 0;
     release();
     assert.equal(casualty.npcStunned, false, 'Releasing a short hold cancels the bonk');
-    press(); now += 560; link.updateRescueLink();
+    press(); holdFrames(35);
     assert.equal(casualty.npcStunned, true); assert.equal(casualty.npcRescued, false);
     now += 2000; link.updateRescueLink();
     assert.equal(casualty.npcRescued, false, 'The same press cannot automatically bind after stunning');
@@ -236,10 +243,10 @@ try {
     now += 810; link.updateRescueLink(); release();
     assert.equal(casualty.npcRescueHolding, false); assert.equal(casualty.npcRescued, false);
     breathBuoyancy = bcdBuoyancy = 0;
-    player.x = state.npc.x - 35; player.y = state.npc.y;
+    player.x = state.npc.x - 27; player.y = state.npc.y;
     state.camera.x = state.npc.x; state.camera.y = state.npc.y;
     state.camera.swayX = state.camera.swayY = 0;
-    press(); now += 810; link.updateRescueLink(); release();
+    press(); holdFrames(49); release();
     assert.equal(casualty.npcRescued, true); assert.equal(state.npc.state, 'limp');
     save.saveMazeProgress();
     const savedRest = storage.get(save.MAZE_SAVE_KEY).packed.rest;
@@ -265,6 +272,8 @@ try {
     assert.deepEqual(casualty.consumedTankIds, []);
     assert.deepEqual(casualty.oxygenFeedback.flyingTanks, []);
     assert.equal(casualty.oxygenFeedback.floatText, null);
+    const restockedTank = casualty.oxygenTanks.find(t => t.id === tank.id);
+    player.x = restockedTank.x; player.y = restockedTank.y;
     assert(oxygen.startInstallTank(tank.id), 'The same tank can be collected again next dive');
     save.saveMazeProgress();
     const packedRest = storage.get(save.MAZE_SAVE_KEY).packed.rest;

@@ -11,6 +11,7 @@ import { FISH_VOLUME_VERT_SRC } from './shaders/fishVolumeVert.glsl';
 import { FISH_VOLUME_FRAG_SRC } from './shaders/fishVolumeFrag.glsl';
 import { CONFIG } from '../core/config';
 import { state, player } from '../core/state';
+import { getPlayerTorch } from './LaotangPlayer';
 import { logicW, logicH } from './Canvas';
 import { type KarstTerrain } from '../world/KarstTerrain';
 import { startVolumeChunk, stepVolumeChunk, VOLUME_CHUNK, VOLUME_DEPTH, type KarstVolumeJob, type KarstVolumeMesh } from '../world/KarstVolume';
@@ -165,7 +166,7 @@ function drawChunks(list: Chunk[]) {
         gl!.bindBuffer(gl!.ELEMENT_ARRAY_BUFFER, c.ib); gl!.drawElements(gl!.TRIANGLES, c.count, gl!.UNSIGNED_SHORT, 0);
     }
 }
-function updateBounce(t: KarstTerrain, lightOn: boolean, range: number, strength: number) {
+function updateBounce(t: KarstTerrain, lightOn: boolean, range: number, strength: number, torch: ReturnType<typeof getPlayerTorch>) {
     clearBounce();
     if (!lightOn || strength <= 0 || range <= 0) return;
     const started = now(), limit = range * 1.2, size = t.step * VOLUME_CHUNK, halfFov = CONFIG.fov * Math.PI / 360;
@@ -175,13 +176,13 @@ function updateBounce(t: KarstTerrain, lightOn: boolean, range: number, strength
     };
     const fade = (a: number, b: number, x: number) => { const v = Math.max(0, Math.min(1, (x - a) / (b - a))); return v * v * (3 - 2 * v); };
     for (let i = 0; i < bounceRays.length; i++) {
-        const [horizontal, vertical, weight] = bounceRays[i], offset = horizontal * halfFov, pitch = TORCH_PITCH + vertical * halfFov, angle = player.angle + offset;
+        const [horizontal, vertical, weight] = bounceRays[i], offset = horizontal * halfFov, pitch = TORCH_PITCH + vertical * halfFov, angle = torch.angle + offset;
         const dx = Math.cos(angle) * Math.cos(pitch), dy = Math.sin(angle) * Math.cos(pitch), dz = Math.sin(pitch);
         const theta = Math.acos(Math.max(-1, Math.min(1, Math.cos(offset) * Math.cos(pitch) * Math.cos(TORCH_PITCH) + Math.sin(pitch) * Math.sin(TORCH_PITCH))));
         const spill = Math.exp(-Math.pow(theta / (halfFov * .72), 4)) * (1 - fade(halfFov * .86, halfFov, theta));
         const hot = Math.exp(-theta * theta / .031), cone = (spill * .63 + hot * .25) / .88;
         if (cone < .001) continue;
-        const hit = raycastVolumeProbe(sample, player.x, player.y, 0, dx, dy, dz, limit);
+        const hit = raycastVolumeProbe(sample, torch.x, torch.y, 0, dx, dy, dz, limit);
         if (!hit) continue;
         const incidence = Math.max(0, -hit.nx * dx - hit.ny * dy - hit.nz * dz);
         const power = 4.8 * strength * weight * cone * incidence * (1 - fade(range * .85, limit, hit.distance)) / (1 + (hit.distance / 200) ** 2);
@@ -200,6 +201,7 @@ export function drawKarstVolume(ctx: CanvasRenderingContext2D, t: KarstTerrain, 
     shownFrame = -1;
     if (!lightOn) clearBounce();
     if (t.generation !== 'volume' || !t.volume) { clearBounce(); return false; }
+    const torch = getPlayerTorch();
     const start = now(), c = state.camera, cx = c.x + c.swayX, cy = c.y + c.swayY, halfW = logicW / (2 * zoom), halfH = logicH / (2 * zoom);
     // 还在岸上时就开始准备井口附近的洞壁，下水时不用等。
     const onScreen = cy + halfH > t.y; if (!onScreen && cy + halfH < t.y - 1400) { clearBounce(); return true; }
@@ -217,7 +219,7 @@ export function drawKarstVolume(ctx: CanvasRenderingContext2D, t: KarstTerrain, 
     const aheadY = Math.max(-size, Math.min(size, player.vy * 60 + c.vy * 20));
     const requested = planVolumeChunks(t, VOLUME_CHUNK,
         { x: cx, y: cy, halfW: halfW * reach, halfH: halfH * reach, aheadX, aheadY },
-        { x: player.x, y: player.y, radius: lightOn && !inspection ? CONFIG.lightRange * 1.2 : 0 }, KEEP);
+        { x: torch.x, y: torch.y, radius: lightOn && !inspection ? CONFIG.lightRange * 1.2 : 0 }, KEEP);
     const missing = requested.filter(r => !chunks.has(r.id) && !empty.has(r.id));
     const activeJob = job && requested.find(r => r.ci === job!.ci && r.cj === job!.cj);
     // 传送后抛弃旧位置任务。尚在求场的预热任务可以让位给新进入画面的缺块。
@@ -253,19 +255,19 @@ export function drawKarstVolume(ctx: CanvasRenderingContext2D, t: KarstTerrain, 
     const quality = CONFIG.karst, resolution = Math.max(.65, Math.min(1.6, CONFIG.quality.scale * 2));
     let w = Math.ceil(logicW * resolution), h = Math.ceil(logicH * resolution);
     const shrink = Math.min(1, Math.sqrt(quality.pixelBudget / Math.max(1, w * h))); w = Math.max(2, Math.round(w * shrink)); h = Math.max(2, Math.round(h * shrink));
-    fishPass?.prepare(state.fishEnemies || [], (state.mazeRescue as any)?.continuous?.elapsed || 0, cx, cy, halfW, halfH, quality.volumeFish, { x: player.x, y: player.y, radius: shadowOn ? CONFIG.lightRange * 1.2 : 0 }, quality.volumeFishMotion);
-    ropePass?.prepare(state.rope.ropes, (state.mazeRescue as any)?.continuous?.elapsed || 0, cx, cy, halfW, halfH, quality.volumeRopes, { x: player.x, y: player.y, radius: shadowOn ? CONFIG.lightRange * 1.2 : 0 }, (state.mazeRescue as any)?.continuous?.surfaceY || 0, getRopeDeformedPoint);
+    fishPass?.prepare(state.fishEnemies || [], (state.mazeRescue as any)?.continuous?.elapsed || 0, cx, cy, halfW, halfH, quality.volumeFish, { x: torch.x, y: torch.y, radius: shadowOn ? CONFIG.lightRange * 1.2 : 0 }, quality.volumeFishMotion);
+    ropePass?.prepare(state.rope.ropes, (state.mazeRescue as any)?.continuous?.elapsed || 0, cx, cy, halfW, halfH, quality.volumeRopes, { x: torch.x, y: torch.y, radius: shadowOn ? CONFIG.lightRange * 1.2 : 0 }, (state.mazeRescue as any)?.continuous?.surfaceY || 0, getRopeDeformedPoint);
     createActor();
     const world = (state.mazeRescue as any)?.continuous;
     try { actorPass?.prepare({ x: player.x, y: player.y, angle: player.angle, elapsed: world?.elapsed || 0,
         cx, cy, halfW, halfH, surfaceY: world?.surfaceY || 0, enabled: !!world && !world.resting }); }
     catch (error) { failActor(error); }
-    const next = [fishPass?.count ? frame : 0, ropePass?.revision || 0, actorPass?.revision || 0, actorPass?.count || 0, actorPass?.matte ?? 1, actorPass?.fill ?? 0, quality.depthHaze || 0, cx, cy, zoom, w, h, player.x, player.y, player.angle, lightOn, shadowOn, CONFIG.lightRange, CONFIG.fov, quality.lightEnergy, quality.bounceStrength, quality.volumeVisibility, quality.volumeMaterial, quality.extinction.join(), uploads, visible.length, inspection].join('/');
+    const next = [fishPass?.count ? frame : 0, ropePass?.revision || 0, actorPass?.revision || 0, actorPass?.count || 0, actorPass?.matte ?? 1, actorPass?.fill ?? 0, quality.depthHaze || 0, cx, cy, zoom, w, h, player.x, player.y, player.angle, torch.x, torch.y, torch.angle, lightOn, shadowOn, CONFIG.lightRange, CONFIG.fov, quality.lightEnergy, quality.bounceStrength, quality.volumeVisibility, quality.volumeMaterial, quality.extinction.join(), uploads, visible.length, inspection].join('/');
     if (next !== key) {
         actorPainted = false;
         if (surface.width !== w) surface.width = w; if (surface.height !== h) surface.height = h; width = w; height = h;
         const viewProj = multiply(perspective(2 * Math.atan(halfH / D), halfW / halfH, D * .3, D + VOLUME_DEPTH + 200), lookAt([cx, cy, -D], [cx, cy, 0], [0, -1, 0]));
-        const lightPos = [player.x, player.y, 0], dir = [Math.cos(player.angle) * Math.cos(TORCH_PITCH), Math.sin(player.angle) * Math.cos(TORCH_PITCH), Math.sin(TORCH_PITCH)], range = CONFIG.lightRange;
+        const lightPos = [torch.x, torch.y, 0], dir = [Math.cos(torch.angle) * Math.cos(TORCH_PITCH), Math.sin(torch.angle) * Math.cos(TORCH_PITCH), Math.sin(TORCH_PITCH)], range = CONFIG.lightRange;
         const lightVP = multiply(perspective(CONFIG.fov * Math.PI / 180, 1, 8, Math.max(1100, range * 1.3)), lookAt(lightPos, [lightPos[0] + dir[0], lightPos[1] + dir[1], lightPos[2] + dir[2]], [0, 0, -1]));
         gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enableVertexAttribArray(0);
         if (shadowOn) {
@@ -274,7 +276,7 @@ export function drawKarstVolume(ctx: CanvasRenderingContext2D, t: KarstTerrain, 
             gl.useProgram(depth.p); gl.uniformMatrix4fv(depth.u.lightVP, false, lightVP); drawChunks(shadowCasters); fishPass?.draw(true); ropePass?.draw(true); drawActor(true); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         }
         gl.enableVertexAttribArray(1); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT); gl.useProgram(main.p);
-        updateBounce(t, lightOn && !inspection, range, quality.bounceStrength * quality.lightEnergy / 3.4);
+        updateBounce(t, lightOn && !inspection, range, quality.bounceStrength * quality.lightEnergy / 3.4, torch);
         gl.uniformMatrix4fv(main.u.viewProj, false, viewProj); gl.uniformMatrix4fv(main.u.lightVP, false, lightVP);
         gl.uniform3fv(main.u.lightPos, lightPos); gl.uniform3fv(main.u.lightDir, dir);
         gl.uniform4fv(main.u['bounce[0]'], bounceLights);

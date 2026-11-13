@@ -5,7 +5,7 @@ global.GameGlobal = {}; global.wx = {};
 const visual = new Proxy({}, { get: () => noop });
 function load(file) {
     file = path.posix.normalize(file);
-    if ((file.startsWith('src/render/') && file !== 'src/render/RenderBCD') || file.startsWith('src/audio/')) return visual;
+    if ((file.startsWith('src/render/') && !['src/render/RenderBCD','src/render/LaotangPlayer','src/render/LaotangPose','src/render/LaotangShorePose','src/render/InteractionPose'].includes(file)) || file.startsWith('src/audio/')) return visual;
     if (file === 'src/core/SaveStorage') return { saveJSON: (k, v) => { storage.set(k, JSON.parse(JSON.stringify(v))); return true; },
         loadJSON: k => storage.get(k), removeKey: k => storage.delete(k) };
     if (!fs.existsSync(path.join(ROOT, file + '.ts'))) file += '/index';
@@ -67,13 +67,17 @@ assert.equal(bcd.getBCDRuntime().ascentWarn, 0, '岸上运动不能触发失控�
 close(bcd.computeBCDBuoyancyAccel(), 0, '干身没有BCD浮力');
 
 // 头仍在水面之上、阀口已入水：气泡正常上浮；阀口出水则不再生成。
-setup(); Object.assign(player, { x: w.originX, y: w.surfaceY, angle: Math.PI, targetAngle: Math.PI }); input.targetAngle = Math.PI;
+setup(); Object.assign(player, { x: w.originX, y: w.surfaceY, angle: -Math.PI / 3, targetAngle: -Math.PI / 3 }); input.targetAngle = -Math.PI / 3;
+w.grounded = false; w.landBlend = 0;
+player.y += w.surfaceY + 8 - bcd.getBCDVentPos().y;
 bcd.setBCDDeflate(true); bcdOnly(6); const bubbles = breath.getBreathBubbles();
 assert(bubbles.length > 0 && bubbles.every(b => b.y > w.surfaceY), '水下阀口应正常排气');
 const first = bubbles[0], oldBubbleY = first.y; bcd.releaseBCDControls();
 w.grounded = false; w.landBlend = 0; w.headWet = false; tick(1);
 assert(first.y < oldBubbleY, '头出水时排气泡仍应运动');
 setup(); Object.assign(player, { x: w.originX, y: w.surfaceY, angle: 0 });
+w.grounded = false; w.landBlend = 0;
+player.y += w.surfaceY - 8 - bcd.getBCDVentPos().y;
 bcd.setBCDDeflate(true); bcdOnly(60); assert.equal(breath.getBreathBubbles().length, 0, '阀口在空气中不能冒水泡');
 
 // 岸上充气按帧结账，不能拖到下潜才扣；排空后无气瓶不能凭空充气。

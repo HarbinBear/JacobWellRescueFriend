@@ -4,7 +4,7 @@ import { updateInteractionMovement, resetInteractions } from './Interaction';
 import { processJoystickDrive } from './JoystickDrive';
 import { resetDriveInput } from './DriveMode';
 import { processSemiAutoDrive } from './SemiAutoDrive';
-import { updateRescueLink } from './RescueLink';
+import { updateRescueLink, updateRescueApproach } from './RescueLink';
 import { updateRescueTow } from './RescueTow';
 import { CONFIG } from '../core/config';
 import { state, player, particles, input, touches, createRopeState, createFishBumpState } from '../core/state';
@@ -1053,8 +1053,8 @@ export function updateMaze() {
     }
 
     // --- 玩家移动 ---
-    // 敲晕和绑绳时仍正常移动、受浮力影响，由玩家自行保持接触距离。
-    if (updateInteractionMovement()) {
+    // 救援先慢游接近，真正出手后仍保留惯性、主动移动与浮力。
+    if (updateInteractionMovement() || updateRescueApproach()) {
         // 接近、绑绳、精确动作或短暂撞晕接管推进；碰撞与浮力仍正常更新。
     } else if (processManualDrive() || processSemiAutoDrive(CONFIG.maze.moveSpeed || CONFIG.moveSpeed)) {
         // 手动挡/半自动：移动已处理

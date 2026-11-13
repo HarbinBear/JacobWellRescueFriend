@@ -1,3 +1,4 @@
+import { updateLaotangPresentation } from './src/render/RenderLaotang';
 import { initTextures, draw } from './src/render/Render';
 import { resetGameLogic, update, resetArenaLogic, updateArena, resetMazeLogic, replayMazeLogic, updateMaze, startMazeDive, returnToShore, abandonCase, acceptNewCase, stayInResolvedCase, markBriefingShown } from './src/logic/Logic';
 import { updateHome } from './src/story/HomeScene';
@@ -96,6 +97,7 @@ function gameLoop() {
         }
     }
     profileBegin('updateAmbience');updateAmbience(); profileEnd('updateAmbience');
+    updateLaotangPresentation();
     profileBegin('draw');          draw();           profileEnd('draw');
     perfFrameEnd();
     // 画质自适应：用 wall-clock 帧间隔喂 FPS 采样

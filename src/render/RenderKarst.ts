@@ -1,5 +1,6 @@
 import { CONFIG } from '../core/config';
-import { state, player } from '../core/state';
+import { state } from '../core/state';
+import { getPlayerTorch } from './LaotangPlayer';
 import { logicW, logicH } from './Canvas';
 import { registerImage, getImage, releaseImages } from './ImageAssets';
 import { getLightPolygon } from './RenderLight';
@@ -92,12 +93,13 @@ function initialize(t: KarstTerrain) {
     geometry = t; generation++; failure = ''; activeMode = CONFIG.karst.surfaceMode; return true;
 }
 function uploadBeam(poly?: any[]) {
-    const next = [player.x, player.y, player.angle, CONFIG.lightRange, CONFIG.fov, CONFIG.quality.rayCount, CONFIG.karst.lightEnergy,
+    const torch = getPlayerTorch();
+    const next = [torch.x, torch.y, torch.angle, CONFIG.lightRange, CONFIG.fov, CONFIG.quality.rayCount, CONFIG.karst.lightEnergy,
         CONFIG.karst.bounceStrength, CONFIG.quality.vplMax, generation].join('/');
     if (next === beamKey) return;
-    const points = poly || getLightPolygon(player.x, player.y, player.angle, CONFIG.lightRange, CONFIG.fov);
+    const points = poly || getLightPolygon(torch.x, torch.y, torch.angle, CONFIG.lightRange, CONFIG.fov);
     if (enhanced() && geometry) {
-        const frame = getKarstBounce(geometry, points, player.x, player.y, player.angle, CONFIG.lightRange);
+        const frame = getKarstBounce(geometry, points, torch.x, torch.y, torch.angle, CONFIG.lightRange);
         gl!.uniform1f(location('bounceCount'), frame.count);
         gl!.uniform4fv(location('bouncePositions[0]'), frame.positions); gl!.uniform4fv(location('bounceDirections[0]'), frame.directions); gl!.uniform4fv(location('bounceColors[0]'), frame.colors);
         gl!.activeTexture(gl!.TEXTURE6); gl!.bindTexture(gl!.TEXTURE_2D, textures[6]);
@@ -137,7 +139,7 @@ function fallback(ctx: CanvasRenderingContext2D, t: KarstTerrain, v: { l: number
 }
 export function drawKarstSurface(ctx: CanvasRenderingContext2D, zoom: number, poly?: any[]) {
     updateKarstResources(); const maze = activeMaze(), t = getKarstTerrain(maze); if (!t) return;
-    const c = state.camera, pad = 2 / zoom;
+    const c = state.camera, pad = 2 / zoom, torch = getPlayerTorch();
     const v = { l: c.x + c.swayX - logicW / (2 * zoom) - pad, r: c.x + c.swayX + logicW / (2 * zoom) + pad,
         top: Math.max(t.y, c.y + c.swayY - logicH / (2 * zoom) - pad), b: c.y + c.swayY + logicH / (2 * zoom) + pad };
     if (v.b <= v.top) return;
@@ -151,7 +153,7 @@ export function drawKarstSurface(ctx: CanvasRenderingContext2D, zoom: number, po
     const quality = CONFIG.karst, resolution = Math.max(.65, Math.min(1.6, CONFIG.quality.scale * 2));
     let w = Math.ceil((v.r - v.l) * zoom * resolution), h = Math.ceil((v.b - v.top) * zoom * resolution);
     const shrink = Math.min(1, Math.sqrt(quality.pixelBudget / Math.max(1, w * h))); w = Math.max(2, Math.round(w * shrink)); h = Math.max(2, Math.round(h * shrink));
-    const next = [v.l, v.r, v.top, v.b, w, h, player.x, player.y, player.angle, state.flashlightOn, CONFIG.lightRange, CONFIG.fov,
+    const next = [v.l, v.r, v.top, v.b, w, h, torch.x, torch.y, torch.angle, state.flashlightOn, CONFIG.lightRange, CONFIG.fov,
         CONFIG.quality.rayCount, inspection, quality.normalStrength, quality.occlusionStrength, quality.lightEnergy, quality.scatterStrength,
         quality.bounceStrength, CONFIG.quality.vplMax, quality.extinction.join(), generation].join('/');
     if (next !== key) {
@@ -160,9 +162,9 @@ export function drawKarstSurface(ctx: CanvasRenderingContext2D, zoom: number, po
         for (let i = 0; i < textures.length; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, textures[i]); }
         gl.uniform4f(location('view'), v.l, v.top, v.r - v.l, v.b - v.top);
         gl.uniform4f(location('terrainBounds'), t.x, t.y, (t.cols - 1) * t.step, (t.rows - 1) * t.step); gl.uniform2f(location('terrainPixels'), t.cols, t.rows);
-        gl.uniform2f(location('light'), player.x, player.y); gl.uniform2f(location('camera'), c.x, c.y);
+        gl.uniform2f(location('light'), torch.x, torch.y); gl.uniform2f(location('camera'), c.x, c.y);
         gl.uniform3f(location('extinction'), quality.extinction[0], quality.extinction[1], quality.extinction[2]);
-        gl.uniform1f(location('angle'), player.angle); gl.uniform1f(location('fov'), CONFIG.fov * Math.PI / 180); gl.uniform1f(location('range'), CONFIG.lightRange);
+        gl.uniform1f(location('angle'), torch.angle); gl.uniform1f(location('fov'), CONFIG.fov * Math.PI / 180); gl.uniform1f(location('range'), CONFIG.lightRange);
         gl.uniform1f(location('enabled'), state.flashlightOn === false ? 0 : 1); gl.uniform1f(location('surfaceY'), (maze as any).continuous.surfaceY);
         gl.uniform1f(location('pixelWorld'), (v.r - v.l) / w); gl.uniform1f(location('inspect'), inspection);
         gl.uniform1f(location('normalStrength'), quality.normalStrength); gl.uniform1f(location('occlusionStrength'), quality.occlusionStrength);

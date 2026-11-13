@@ -224,6 +224,16 @@ try {
         if (name === '../core/config') return { CONFIG };
         if (name === '../core/state') return core;
         if (name === './DecompressionSystem') return { getCurrentDepthMeters: () => depth, addNitrogenLoad() {} };
+        if (name === '../render/LaotangShorePose') return load('render/LaotangShorePose');
+        if (name === '../render/LaotangPlayer') return compile('render/LaotangPlayer', dependency => {
+            if (dependency === '../core/config') return { CONFIG };
+            if (dependency === '../core/state') return core;
+            if (dependency === '../logic/OxygenTank') return { getOxygenInstallPose: () => null };
+            if (dependency === './LaotangPose') return load('render/LaotangPose');
+            if (dependency === './LaotangShorePose') return load('render/LaotangShorePose');
+            if (dependency === './InteractionPose') return load('render/InteractionPose');
+            return idle;
+        });
         return idle;
     });
     buoyancy.resetBCDSystem();

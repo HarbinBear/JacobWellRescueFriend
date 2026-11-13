@@ -14,10 +14,10 @@ const limb = (origin, length, angle) => point(origin.x + Math.cos(angle) * lengt
 
 export const ACTIONS = [
     { id: 'idle', label: '悬停', description: '轻扫手掌，屈膝悬浮；毛巾慢半拍。', duration: 6 },
-    { id: 'swim', label: '起游 · 踢水', description: '髋部带动小幅交替踢水，脚蹼压水后放松回收。', duration: 6.8 },
+    { id: 'swim', label: '起游 · 踢水', description: '髋部带动小幅交替踢水，布鞋随踝关节放松回收。', duration: 6.8 },
     { id: 'glide', label: '伸展 · 滑行', description: '停止踢水，双腿舒展，让惯性把身体送出去。', duration: 6 },
     { id: 'turn', label: '侧身换向', description: '稍稍收势减速，侧面顺切换向，再重新发力。', duration: 6.2 },
-    { id: 'ascend', label: '上浮', description: '头肩先抬，髋部随后，脚蹼向下压水。', duration: 5.8 },
+    { id: 'ascend', label: '上浮', description: '头肩先抬，髋部随后，双腿向腹侧压水。', duration: 5.8 },
     { id: 'descend', label: '下潜', description: '先探头压肩，再收腹提膝，沿斜线下潜。', duration: 5.8 },
     { id: 'brake', label: '制动', description: '手掌展开兜水，屈膝放大阻力，再回到悬停。', duration: 5.8 },
     { id: 'reach', label: '伸手探取', description: '头肩先到，手臂随后伸出；另一只手稳住身体。', duration: 5.6 },
@@ -173,20 +173,17 @@ export function updateMotion(state, dt, input = {}) {
         const oldAnkle = state._pose[side + 'Ankle'];
         const oldHip = state._pose._legHip[side];
         const k = state._pose.kick[side], desired = target.kick[side];
-        for (const name of ['hipAngle', 'kneeFlex', 'finAngle']) k[name] = approach(k[name], desired[name], 14, dt);
+        for (const name of ['hipAngle', 'kneeFlex', 'footAngle']) k[name] = approach(k[name], desired[name], 14, dt);
         const chain = solveLeg(state._pose.hip, side, k);
         state._pose[side + 'Knee'] = chain.knee;
         state._pose[side + 'Ankle'] = chain.ankle;
         state._pose[side + 'Toe'] = chain.toe;
+        state._pose[side + 'FootAngle'] = k.footAngle;
         // Relative-to-hip velocity excludes body bobbing and world translation.
-        const vx = ((chain.ankle.x - chain.origin.x) - (oldAnkle.x - oldHip.x)) / dt;
         const vy = ((chain.ankle.y - chain.origin.y) - (oldAnkle.y - oldHip.y)) / dt;
         state._pose._legHip[side] = chain.origin;
         k.ankleSweep = vy;
         k.power = clamp(vy / 48, 0, 1);
-        const finNormal = { x: -Math.sin(k.finAngle), y: Math.cos(k.finAngle) };
-        const bending = clamp(-(vx * finNormal.x + vy * finNormal.y) / 58, -1, 1);
-        state._pose[side + 'FinBend'] = approach(state._pose[side + 'FinBend'], bending, 13, dt);
     }
     // Deliberate side-view match cut: no horizontal collapse and no front view.
     for (const key of ['flip', 'turnWidth', 'phase', 'action', 'turn', 'grip']) state._pose[key] = target[key];
@@ -260,23 +257,23 @@ function targetPose(s) {
         const kneeFlex = .075 + e * (.08 + .08 * Math.cos(phase))
             + idle * .10 + turn * .18 + s.brake * .30;
         const calfAngle = hipAngle + kneeFlex;
-        // Extended ankle, with a small change of pitch at stroke reversal. The
-        // tip's flexible bend is solved later from actual ankle sweep velocity.
-        const drivingFinAngle = Math.PI + .17 * e * Math.cos(phase - .18);
-        const finAngle = mix(calfAngle + .025, drivingFinAngle, Math.min(1, e * 2));
-        const data = { hipAngle, kneeFlex, finAngle, power: 0, ankleSweep: 0 };
+        // 布鞋是有足背和脚跟的刚性外形；踝始终向腹侧折，不把脚画成小腿延长线。
+        // 推水时稍绷脚，回收/制动时略勾脚，角度跟随同一条腿的发力相位。
+        const ankleFlex = clamp(.75 - .12 * e * Math.cos(phase - .18)
+            + idle * .09 + turn * .12 + s.brake * .22, .58, 1.12);
+        const footAngle = calfAngle - ankleFlex;
+        const data = { hipAngle, kneeFlex, footAngle, power: 0, ankleSweep: 0 };
         return { ...solveLeg(hip, side, data), data };
     };
     const nearLeg = leg(0, 'near'), farLeg = leg(Math.PI, 'far');
     return {
         hip, chest, neck, head, nearElbow, nearHand, farElbow, farHand,
-        nearKnee: nearLeg.knee, nearAnkle: nearLeg.ankle, nearToe: nearLeg.toe,
-        farKnee: farLeg.knee, farAnkle: farLeg.ankle, farToe: farLeg.toe,
+        nearKnee: nearLeg.knee, nearAnkle: nearLeg.ankle, nearToe: nearLeg.toe, nearFootAngle: nearLeg.data.footAngle,
+        farKnee: farLeg.knee, farAnkle: farLeg.ankle, farToe: farLeg.toe, farFootAngle: farLeg.data.footAngle,
         bodyAngle: s.angle + Math.sin(p - .35) * effort * .009,
         flip: s.facing,
         turnWidth: 1, turn, effort, phase: p, action: s.action,
         reach: s.reach, grip, breath: .5 + .5 * Math.sin(t * 1.65),
-        nearFinBend: 0, farFinBend: 0,
         kick: { near: nearLeg.data, far: farLeg.data },
         _legHip: { near: nearLeg.origin, far: farLeg.origin },
     };
@@ -287,7 +284,7 @@ function solveLeg(hip, side, angles) {
     const origin = point(hip.x + (side === 'near' ? -1 : 0), hip.y + (side === 'near' ? 3.8 : -2.6));
     const knee = limb(origin, 32, angles.hipAngle);
     const ankle = limb(knee, 30, angles.hipAngle + angles.kneeFlex);
-    const toe = limb(ankle, 12, angles.finAngle);
+    const toe = limb(ankle, 14, angles.footAngle);
     return { origin, knee, ankle, toe };
 }
 

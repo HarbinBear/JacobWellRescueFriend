@@ -1,5 +1,6 @@
 import { CONFIG } from '../core/config';
 import { state, player } from '../core/state';
+import { getPlayerTorch } from './LaotangPlayer';
 import { logicW, logicH } from './Canvas';
 import { registerImage, getImage, releaseImages } from './ImageAssets';
 import { getLightPolygon } from './RenderLight';
@@ -51,7 +52,7 @@ const vertex = `attribute vec2 position;varying vec2 uv;void main(){uv=position*
 const fragment = `precision highp float;
 varying vec2 uv;
 uniform sampler2D albedo;uniform sampler2D normals;uniform sampler2D detail;uniform sampler2D beam;
-uniform vec4 viewport;uniform vec2 origin;uniform vec2 light;uniform float angle;uniform float fov;uniform float range;
+uniform vec4 viewport;uniform vec2 origin;uniform vec2 light;uniform vec2 body;uniform float angle;uniform float fov;uniform float range;
 uniform float on;uniform float inspection;uniform float aa;uniform vec2 roomSize;uniform float surfaceOcclusion;
 uniform vec2 selfGlow;uniform vec2 perception;uniform float projectionCorrection;
 float beamDistance(float t){
@@ -100,7 +101,7 @@ void main(){
  float hit=beamDistance(theta/fov+.5);
  float reach=1.-smoothstep(hit+20.,hit+190.,length(delta));
  float incident=cone*reach*(1.-smoothstep(range*.25,range,length(delta)));
- float dist=length(delta);
+ float dist=length(world-body);
  float proximity=selfGlow.y*(1.-smoothstep(0.,selfGlow.x,dist))+perception.y*(1.-smoothstep(0.,perception.x,dist));
  color=stone*.012+color*(.32*proximity+.95*incident);
  if(inspection>.5)color=(n*.5+.5)*(.04+.80*incident);
@@ -164,7 +165,8 @@ function uploadImages() {
 }
 function uploadBeam() {
     if (!gl) return;
-    const p = reviewLightPolygon(player.x, player.y, player.angle, CONFIG.lightRange, CONFIG.fov);
+    const torch = getPlayerTorch();
+    const p = reviewLightPolygon(torch.x, torch.y, torch.angle, CONFIG.lightRange, CONFIG.fov);
     if (beamKey === polyKey) return;
     for (let i = 0; i < 512; i++) {
         const f = i / 511 * (p.length - 1), k = Math.min(p.length - 2, Math.floor(f)), t = f - k;
@@ -197,7 +199,7 @@ function timerEnd(q: any) {
 }
 export function drawCaveRock(ctx: CanvasRenderingContext2D, l: number, r: number, t: number, b: number, zoom: number) {
     if (!syncCaveRock()) return;
-    const start = surfaceNow(); setup(); background(ctx);
+    const start = surfaceNow(), torch = getPlayerTorch(); setup(); background(ctx);
     if(gl && gl.isContextLost()){gl=null;program=null;beamKey='';surfaceKey='';gpuMs=null;}
     if (gl && program && !gl.isContextLost() && !fallback) {
         const centerX = (l + r) / 2, centerY = (t + b) / 2;
@@ -208,14 +210,14 @@ export function drawCaveRock(ctx: CanvasRenderingContext2D, l: number, r: number
         const bounds=cropCaveSurface(l,r,t,b,zoom,resolution,ORIGIN.x,ORIGIN.y,roomWidth,roomHeight);
         if(!bounds){surfaceMs=Math.max(0,surfaceNow()-start);return;}
         ({l,r,t,b}=bounds);const w=bounds.width,h=bounds.height;
-        const key=[l,r,t,b,w,h,player.x,player.y,player.angle,CONFIG.lightRange,CONFIG.fov,state.flashlightOn,CONFIG.selfGlowRadius,CONFIG.selfGlowIntensity,CONFIG.ambientPerceptionRadius,CONFIG.ambientPerceptionIntensity,inspection,aa,surfaceOcclusion,projectionCorrection,contextGeneration,ORIGIN.x,ORIGIN.y,roomWidth,roomHeight,CONFIG.quality.rayCount].join('/');
+        const key=[l,r,t,b,w,h,torch.x,torch.y,torch.angle,player.x,player.y,CONFIG.lightRange,CONFIG.fov,state.flashlightOn,CONFIG.selfGlowRadius,CONFIG.selfGlowIntensity,CONFIG.ambientPerceptionRadius,CONFIG.ambientPerceptionIntensity,inspection,aa,surfaceOcclusion,projectionCorrection,contextGeneration,ORIGIN.x,ORIGIN.y,roomWidth,roomHeight,CONFIG.quality.rayCount].join('/');
         if(key!==surfaceKey){
             if (surface.width !== w) surface.width = w;
             if (surface.height !== h) surface.height = h;
             gl.viewport(0, 0, w, h); gl.useProgram(program); uploadBeam();
             gl.uniform4f(location('viewport'), l, t, r - l, b - t);
-            gl.uniform2f(location('origin'), ORIGIN.x, ORIGIN.y); gl.uniform2f(location('light'), player.x, player.y);
-            gl.uniform1f(location('angle'), player.angle); gl.uniform1f(location('fov'), CONFIG.fov * Math.PI / 180);
+            gl.uniform2f(location('origin'), ORIGIN.x, ORIGIN.y); gl.uniform2f(location('light'), torch.x, torch.y); gl.uniform2f(location('body'), player.x, player.y);
+            gl.uniform1f(location('angle'), torch.angle); gl.uniform1f(location('fov'), CONFIG.fov * Math.PI / 180);
             gl.uniform1f(location('range'), CONFIG.lightRange); gl.uniform1f(location('on'), state.flashlightOn === false ? 0 : 1);
             gl.uniform1f(location('inspection'), inspection ? 1 : 0); gl.uniform1f(location('aa'), aa ? 1 : 0);
             gl.uniform2f(location('roomSize'), roomWidth, roomHeight); gl.uniform1f(location('surfaceOcclusion'), surfaceOcclusion ? 1 : 0);
@@ -234,7 +236,7 @@ export function drawCaveRock(ctx: CanvasRenderingContext2D, l: number, r: number
             for (const p of scene.shapes) {
                 p.forEach((v: number[], i: number) => i ? ctx.lineTo(ORIGIN.x + v[0], ORIGIN.y + v[1]) : ctx.moveTo(ORIGIN.x + v[0], ORIGIN.y + v[1])); ctx.closePath();
             }
-            ctx.clip(); const hits = reviewLightPolygon(player.x, player.y, player.angle, CONFIG.lightRange, CONFIG.fov);
+            ctx.clip(); const hits = reviewLightPolygon(torch.x, torch.y, torch.angle, CONFIG.lightRange, CONFIG.fov);
             for (let i = 0; i < hits.length; i += 24) {
                 const p = hits[i]; if (p.dist >= CONFIG.lightRange) continue;
                 const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 80);

@@ -1,3 +1,5 @@
+import { getLaotangAttachments } from '../render/LaotangShorePose';
+import { getPlayerRig } from '../render/LaotangPlayer';
 // =============================================
 // BCD 浮力控制系统（Buoyancy Control Device / 浮力补偿背心）
 // ---------------------------------------------
@@ -421,16 +423,8 @@ export function updateBCDSystem(dt: number): void {
 
 /** 排气阀世界坐标：肩后侧（沿身体朝向往后 + 往左肩偏），与真实肩部 dump valve 位置一致 */
 export function getBCDVentPos(): { x: number; y: number } {
-    const c = cfg();
-    const back = c.ventOffsetBack || 8;
-    const side = c.ventOffsetSide || 7;
-    const cosA = Math.cos(player.angle);
-    const sinA = Math.sin(player.angle);
-    // 局部 (-back, -side) → 世界（+x 为朝向，+y 为右侧，所以 -side 是左肩）
-    return {
-        x: player.x + cosA * -back + -sinA * -side,
-        y: player.y + sinA * -back + cosA * -side,
-    };
+    const rig=getPlayerRig();
+    return rig.toWorld(getLaotangAttachments(rig.pose,rig.landBlend,getBCDInflationRatio(),rig.time).vent);
 }
 
 function updateBCDEffects(dt: number): void {

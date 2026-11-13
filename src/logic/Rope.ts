@@ -1,3 +1,4 @@
+import { getPlayerWaist } from '../render/LaotangPlayer';
 import { CONFIG } from '../core/config';
 import { state, player, createLooseRope } from '../core/state';
 import { buildAvoidedPath, pathLength } from './Pathfinding';
@@ -50,7 +51,7 @@ export interface RopeAnchor {
 }
 
 export function playerRopePoint(): RopePoint {
-    return { x: player.x - Math.cos(player.angle) * 7, y: player.y - Math.sin(player.angle) * 7 };
+    return getPlayerWaist();
 }
 
 export function ropeAnchorPoint(anchor: RopeAnchor): RopePoint {

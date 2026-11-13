@@ -214,7 +214,7 @@ function initOneCtx(ctx: GLCtx, fragSrc: string, label: string): boolean {
 
     // 获取 uniform 位置
     const uniformNames = [
-        'u_resolution', 'u_playerPos', 'u_cameraPos', 'u_zoom', 'u_shake',
+        'u_resolution', 'u_playerPos', 'u_bodyPos', 'u_cameraPos', 'u_zoom', 'u_shake',
         'u_angle', 'u_fov', 'u_maxDist', 'u_flashlightActive',
         'u_centerFov', 'u_selfGlowRadius', 'u_selfGlowIntensity',
         'u_ambientRadius', 'u_ambientIntensity', 'u_maskAlpha',
@@ -541,6 +541,7 @@ function computeExposure(flashlightActive: boolean): number {
 // 设置通用 uniform（两个 context 都用这套）
 function setCommonUniforms(ctx: GLCtx, params: {
     playerX: number, playerY: number,
+    bodyX?: number, bodyY?: number,
     cameraX: number, cameraY: number,
     zoom: number, shakeX: number, shakeY: number,
     angle: number, maxDist: number,
@@ -558,6 +559,7 @@ function setCommonUniforms(ctx: GLCtx, params: {
 
     gl.uniform2f(u['u_resolution']!, logicW, logicH);
     gl.uniform2f(u['u_playerPos']!, params.playerX, params.playerY);
+    if (u['u_bodyPos']) gl.uniform2f(u['u_bodyPos']!, params.bodyX ?? params.playerX, params.bodyY ?? params.playerY);
     gl.uniform2f(u['u_cameraPos']!, params.cameraX, params.cameraY);
     gl.uniform1f(u['u_zoom']!, params.zoom);
     gl.uniform2f(u['u_shake']!, params.shakeX, params.shakeY);
@@ -644,6 +646,7 @@ function bindTextures(ctx: GLCtx) {
 // 渲染光照遮罩层（独立的遮罩 canvas）
 export function renderLightMask(params: {
     playerX: number, playerY: number,
+    bodyX?: number, bodyY?: number,
     cameraX: number, cameraY: number,
     zoom: number, shakeX: number, shakeY: number,
     angle: number, maxDist: number,
@@ -687,6 +690,7 @@ export function renderLightMask(params: {
 // 渲染体积光层（独立的体积光 canvas）
 export function renderVolumetricLight(params: {
     playerX: number, playerY: number,
+    bodyX?: number, bodyY?: number,
     cameraX: number, cameraY: number,
     zoom: number, shakeX: number, shakeY: number,
     angle: number, maxDist: number,

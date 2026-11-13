@@ -17,6 +17,7 @@ import { state, player } from '../core/state';
 import { srand, setActiveSeededRandom, clearActiveSeededRandom } from '../core/SeededRandom';
 import { checkMazeCollision } from './Collision';
 import { playSFX } from '../audio/AudioManager';
+import { PICKUP_REACH, pickupReachFailure, pickupReachMessage, pickupReachDistance, facePickupPoint } from '../extraction/logic/PickupReach';
 
 // =============================================
 // 数据结构
@@ -388,13 +389,13 @@ export function findNearbyOxygenTank(): OxygenTank | null {
     const maze = state.mazeRescue;
     if (!maze || !maze.oxygenTanks) return null;
     const c = cfg();
-    const pickRange: number = c.pickRange ?? 90;
+    const pickRange: number = PICKUP_REACH;
     let best: OxygenTank | null = null;
     let bestD = pickRange;
     for (const t of maze.oxygenTanks) {
         if (t.consumed) continue;
-        const d = Math.hypot(player.x - t.x, player.y - t.y);
-        if (d < bestD) { bestD = d; best = t; }
+        const d = pickupReachDistance(t);
+        if (d <= bestD && !pickupReachFailure(t)) { bestD = d; best = t; }
     }
     return best;
 }
@@ -408,12 +409,31 @@ export function startInstallTank(id: number): boolean {
     if (!maze || !maze.oxygenTanks) return false;
     for (const t of maze.oxygenTanks) {
         if (t.id === id && !t.consumed) {
+            const reason = pickupReachFailure(t);
+            if (reason) {
+                state.interaction.feedback = { point: { x: t.x, y: t.y }, text: pickupReachMessage(reason), success: false, timer: 80 };
+                return false;
+            }
+            for (const other of maze.oxygenTanks) if (other !== t) other.isBeingInstalled = false;
+            facePickupPoint(t);
             t.isBeingInstalled = true;
+            state.interaction.feedback = null;
             // 进度不归零，支持继续按（如果松手再按时不会回到 0）
             return true;
         }
     }
     return false;
+}
+
+/** 给角色姿态层的只读握瓶目标；绘制调用不会推进安装计时。 */
+export function getOxygenInstallPose(): { id: number; point: { x: number; y: number }; progress: number; phase: 'install' | 'recover'; recovery?: number } | null {
+    const tanks = state.mazeRescue?.oxygenTanks || [];
+    for (const t of tanks) if (!t.consumed && t.isBeingInstalled && !pickupReachFailure(t)) {
+        return { id: t.id, point: { x: t.x, y: t.y }, progress: t.holdProgress, phase: 'install' };
+    }
+    const wa: any = player.welcomeArmsAnim;
+    if (wa?.active && Number.isFinite(wa.fromX + wa.fromY)) return { id: wa.tankId, point: { x: wa.fromX, y: wa.fromY }, progress: 1, phase: 'recover', recovery: Math.min(1, wa.timer / wa.duration) };
+    return null;
 }
 
 /** 停止安装（松手时调用） */
@@ -448,10 +468,10 @@ export function updateOxygenTanks() {
         // 呼吸发光相位
         t.breathPhase += breathSpeed;
         // 距离玩家判定（太远自动取消安装）
-        const dist = Math.hypot(player.x - t.x, player.y - t.y);
-        const pickRange: number = c.pickRange ?? 90;
-        if (dist > pickRange + 20) {
+        const reachFailure = pickupReachFailure(t);
+        if (reachFailure) {
             // 离开范围则退出安装 + 进度缓降
+            if (t.isBeingInstalled) state.interaction.feedback = { point: { x: t.x, y: t.y }, text: pickupReachMessage(reachFailure), success: false, timer: 80 };
             t.isBeingInstalled = false;
         }
 
@@ -572,7 +592,7 @@ export function triggerO2LossFlash(fromO2: number, toO2: number): void {
     fb.o2LossTimer = 1;
 }
 
-/** 安装完成：把瓶子标记为已消耗，启动飞瓶动画；真正加氧气在飞瓶到达时做 */
+/** 真实握瓶安装完成才消耗并加氧；回收瓶的画面由角色手部姿态驱动。 */
 function completeInstall(t: OxygenTank, fb: OxygenFeedback) {
     t.consumed = true;
     t.isBeingInstalled = false;
@@ -585,24 +605,17 @@ function completeInstall(t: OxygenTank, fb: OxygenFeedback) {
         if (!Array.isArray(maze.consumedTankIds)) maze.consumedTankIds = [];
         if (maze.consumedTankIds.indexOf(t.id) < 0) maze.consumedTankIds.push(t.id);
     }
-    // 从拾取位置向玩家抛出一个飞行瓶
-    fb.flyingTanks.push({
-        x: t.x,
-        y: t.y,
-        vx: (player.x - t.x) * 0.05,
-        vy: (player.y - t.y) * 0.05,
-        targetX: player.x,
-        targetY: player.y,
-        life: 1,
-        amount: t.amount,
-        done: false,
-    });
+    player.o2 = Math.min(player.o2Max || 100, player.o2 + t.amount);
+    spawnBubbleBurst(fb, t.x, t.y, 24);
+    fb.screenGlowTimer = 1; fb.o2RingPulse = 1;
+    fb.floatText = { text: `+${Math.round(t.amount)}%`, x: t.x, y: t.y - 24, timer: 1 };
 
     // 启动"双臂张开迎接"动画：与飞瓶/辉光/气泡同步，~1s 内完成 张开→保持→归位
     if (player.welcomeArmsAnim) {
         player.welcomeArmsAnim.active = true;
         player.welcomeArmsAnim.timer = 0;
         player.welcomeArmsAnim.duration = 60; // 60 帧 ≈ 1.0s
+        Object.assign(player.welcomeArmsAnim, { fromX: t.x, fromY: t.y, tankId: t.id });
     }
 }
 

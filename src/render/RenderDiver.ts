@@ -1,3 +1,4 @@
+import { drawLaotangPlayer } from './RenderLaotang';
 import { RescueDancePose } from './RescueDance';
 import type { RescueLimpPose } from '../logic/RescueRagdoll';
 import { CONFIG } from '../core/config';
@@ -736,6 +737,7 @@ export function drawDiver(
     colors: Partial<DiverColors> | null = null,
     motion: DiverMotion = {},
 ) {
+    if (motion.id === 'player') { drawLaotangPlayer(renderCtx, motion); return; }
     const defaultColors: DiverColors = {
         suit: '#2d3b43',
         body: '#576b74',

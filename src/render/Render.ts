@@ -11,6 +11,7 @@ import { drawCaveRockTrialExit } from './CaveRockTrialUI';
 import { state, player, particles, touches } from '../core/state';
 import { canvas, ctx, dpr, logicW, logicH } from './Canvas';
 import { isLineOfSight, getLightPolygon } from './RenderLight';
+import { getPlayerTorch } from './LaotangPlayer';
 import { initWebGLLight, isWebGLAvailable, uploadPolyData, uploadVPLData, renderLightMask, renderVolumetricLight, getGLCanvas, getVolGLCanvas, getGLCanvasPixelSize } from './WebGLLight';
 import { drawDiver } from './RenderDiver';
 import { drawActionControls, drawActionPreviewWorld, drawInteractionWorkWorld, drawInteractionOverlayWorld, drawRopeTethersWorld, drawRemovedRopesWorld, drawInteractionHUD } from './RenderInteraction';
@@ -558,6 +559,7 @@ function drawFrame() {
         : Math.max(0, 1 - currentAmbient);
 
     let rayDist = CONFIG.lightRange;
+    const torch = getPlayerTorch();
 
     // 旧主线第三关"手电筒损坏闪烁"效果已废弃。
 
@@ -567,7 +569,7 @@ function drawFrame() {
         // WebGL 路径：CPU 端计算射线碰撞和泥沙，上传到 GPU，一个 draw call 完成所有光照
         // --- light.cpu: CPU 端射线投射 + 纹理上传（poly / VPL） ---
         profileBegin('light.cpu');
-        let poly = playerFlashlightActive ? getLightPolygon(player.x, player.y, player.angle, rayDist, CONFIG.fov) : [];
+        let poly = playerFlashlightActive ? getLightPolygon(torch.x, torch.y, torch.angle, rayDist, CONFIG.fov) : [];
         
         // 上传数据到 GPU 纹理
         uploadPolyData(poly, rayDist);
@@ -577,10 +579,11 @@ function drawFrame() {
         // --- light.volPass: 体积光 WebGL draw call ---
         profileBegin('light.volPass');
         renderVolumetricLight({
-            playerX: player.x, playerY: player.y,
+            playerX: torch.x, playerY: torch.y,
+            bodyX: player.x, bodyY: player.y,
             cameraX: camX, cameraY: camY,
             zoom, shakeX, shakeY,
-            angle: player.angle, maxDist: vRayDist,
+            angle: torch.angle, maxDist: vRayDist,
             flashlightActive: playerFlashlightActive,
             npcX, npcY, npcAngle, npcDist: vRayDist * 0.5, npcActive,
             polyCount: poly.length, vplCount
@@ -613,10 +616,11 @@ function drawFrame() {
         // --- light.maskPass: 遮罩层 WebGL draw call ---
         profileBegin('light.maskPass');
         renderLightMask({
-            playerX: player.x, playerY: player.y,
+            playerX: torch.x, playerY: torch.y,
+            bodyX: player.x, bodyY: player.y,
             cameraX: camX, cameraY: camY,
             zoom, shakeX, shakeY,
-            angle: player.angle, maxDist: rayDist,
+            angle: torch.angle, maxDist: rayDist,
             flashlightActive: playerFlashlightActive,
             maskAlpha,
             npcX, npcY, npcAngle, npcDist: rayDist * 0.9, npcActive,

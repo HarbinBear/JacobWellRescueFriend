@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const assert = require('assert/strict');
 const { openReviewBrowser } = require('../../cave-room/browser.cjs');
 const ROOT = path.resolve(__dirname, '../../..');
-const OUT = path.join(ROOT, 'node_modules/.cache/laotang-2d/v2');
+const OUT = path.join(ROOT, 'node_modules/.cache/laotang-2d/v3-cloth-shoes');
 const URL = process.env.JWR_2D_PREVIEW_URL || 'http://127.0.0.1:60972/design/art-direction/laotang-2d/';
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const joints = ['hip', 'chest', 'neck', 'head', 'farElbow', 'farHand', 'nearElbow', 'nearHand', 'farKnee', 'farAnkle', 'farToe', 'nearKnee', 'nearAnkle', 'nearToe'];
@@ -31,6 +31,7 @@ function measuredLeg(pose, side) {
     return {
         hipAngle: signedAngle(hipAngle - Math.PI), kneeFlex: signedAngle(calfAngle - hipAngle),
         footAngle: Math.atan2(toe.y - ankle.y, toe.x - ankle.x),
+        ankleFlex: signedAngle(calfAngle - Math.atan2(toe.y - ankle.y, toe.x - ankle.x)),
         lengths: [Math.hypot(knee.x - hip.x, knee.y - hip.y), Math.hypot(ankle.x - knee.x, ankle.y - knee.y), Math.hypot(toe.x - ankle.x, toe.y - ankle.y)],
         ankleY: ankle.y - hip.y,
     };
@@ -46,10 +47,12 @@ function checkKnees(pose) {
         const leg = measuredLeg(pose, side);
         assert(leg.kneeFlex >= -0.0001, side + '腿在实际关节点中出现反关节');
         assert(leg.kneeFlex < Math.PI * .75, side + '膝盖屈曲超过合理演示范围');
-        for (const [i, length] of leg.lengths.entries()) assert(Math.abs(length - [32, 30, 12][i]) < .001, side + '腿骨长度在动画中变化');
+        for (const [i, length] of leg.lengths.entries()) assert(Math.abs(length - [32, 30, 14][i]) < .001, side + '腿骨长度在动画中变化');
         assert(pose.kick?.[side], '缺少可检查的踢水相位');
-        for (const key of ['hipAngle', 'kneeFlex', 'finAngle', 'power']) assert(Number.isFinite(pose.kick[side][key]), '非法踢水参数 ' + side + '.' + key);
+        for (const key of ['hipAngle', 'kneeFlex', 'footAngle', 'power']) assert(Number.isFinite(pose.kick[side][key]), '非法踢水参数 ' + side + '.' + key);
         assert(Math.abs(leg.kneeFlex - pose.kick[side].kneeFlex) < .001, '调试膝角与实际绘制关节不一致');
+        assert(leg.ankleFlex >= .579 && leg.ankleFlex <= 1.121, '布鞋必须保持可见踝折角，不能成为小腿延长线');
+        assert(Math.abs(signedAngle(leg.footAngle - pose[side + 'FootAngle'])) < .001, '脚尖骨架与实际布鞋朝向必须一致');
     }
 }
 
@@ -61,7 +64,6 @@ async function checkKickCycle(api, report) {
         const pose = getPose(state); checkPose(pose); checkKnees(pose);
         const near = measuredLeg(pose, 'near'), far = measuredLeg(pose, 'far');
         if (i > 180) samples.push({ near, far, nearPower: pose.kick.near.power, farPower: pose.kick.far.power,
-            nearFinBend: pose.nearFinBend, farFinBend: pose.farFinBend,
             nearSweep: previous ? (near.ankleY - previous.near.ankleY) * 60 : 0,
             farSweep: previous ? (far.ankleY - previous.far.ankleY) * 60 : 0 });
         previous = { near, far };
@@ -78,11 +80,10 @@ async function checkKickCycle(api, report) {
         assert(powerFrames.length > 10, '每条腿都应有清楚的动力行程');
         const powerSweep = powerFrames.reduce((sum, s) => sum + s[side + 'Sweep'], 0) / powerFrames.length;
         assert(powerSweep > 0, '主动力阶段应向腹侧压水，不能在回收腿时假推进');
-        const bend = samples.map(s => s[side + 'FinBend']);
-        assert(bend.every(v => Number.isFinite(v) && Math.abs(v) <= 1.001), '脚蹼弯曲应有限且有界');
-        const bendSweepCorrelation = correlation(bend, samples.map(s => s[side + 'Sweep']));
-        assert(bendSweepCorrelation > .55, '脚蹼应随实际踢水扫动响应，不能独立按时间乱摆');
-        summary[side] = { hipRange, kneeMax, powerSweep, bendSweepCorrelation };
+        const ankleAngles = samples.map(s => s[side].ankleFlex);
+        const ankleRange = [Math.min(...ankleAngles), Math.max(...ankleAngles)];
+        assert(ankleRange[1] - ankleRange[0] > .1, '布鞋踝角应在动力行程与回收之间变化');
+        summary[side] = { hipRange, kneeMax, powerSweep, ankleRange };
     }
     const propulsion = { speed: state.speed, x: state.x };
     for (let i = 0; i < 180; i++) updateMotion(state, 1 / 60, { x: 0, y: 0, action: 'free' });
@@ -139,9 +140,13 @@ async function checkMotion(report) {
     for (let i = 0; i < 240; i++) updateMotion(free, 1 / 60, { x: -1, y: -0.3, boost: true, action: 'free' });
     assert(free.vx < 0 && getPose(free).flip === -1, '反向输入应完成转身');
     for (let i = 0; i < 40; i++) { updateMotion(free, 3, { x: Math.sin(i), y: Math.cos(i), action: 'free' }); checkPose(getPose(free)); }
-    resetMotion(free); checkPose(getPose(free));
+    // 连续跨过上下左右和斜向换面，检查脚尖与绘制方向，不只取一帧中立姿态。
+    for (const [x, y] of [[1,0],[0,-1],[-1,-1],[-1,0],[0,1],[1,1]]) {
+        for (let i=0;i<180;i++) { updateMotion(free,1/60,{x,y,boost:true}); const p=getPose(free);checkPose(p);checkKnees(p); }
+    }
+    resetMotion(free); checkPose(getPose(free)); checkKnees(getPose(free));
     assert(Math.abs(free.x) < 1e-6 && Math.abs(free.y) < 1e-6, '重置应返回原点');
-    report.motion.free = { status: 'passed', checks: ['按键位移', '松手惯性', '反向转身', '长帧稳定', '重置'] };
+    report.motion.free = { status: 'passed', checks: ['按键位移', '松手惯性', '反向转身', '长帧稳定', '上下左右与斜向布鞋踝角', '重置'] };
     await checkKickCycle(api, report);
 }
 
@@ -180,7 +185,7 @@ async function checkTowels(report) {
     assert(hover.phase - phaseBeforeLongFrame < .2, '恢复页面后的长帧不得使布带模拟爆炸');
     resetTowels(hover); assert.equal(hover.initialized, false); assert.equal(hover.time, 0);
     report.towel = { tailStepsOnSideCut: tailSteps, forwardSpeed: before.speed, noCurrent, withCurrent: state.flow,
-        checks: ['世界尾端连续', '肩部锚点', '反转滞后', '速度张力', '侧流响应', '暂停冻结', '长帧稳定', '重置'] };
+        checks: ['世界尾端连续', '肩部锚点', '反转滞后', '速度张力', '侧流响应', '暂停冻结', '长帧稳定', '上下左右与斜向布鞋踝角', '重置'] };
 }
 
 async function checkBrowser(report) {

@@ -26,6 +26,7 @@ import { getRescueTapeVisual } from '../../render/RescueTape';
 import { getActiveAirTanks } from '../../extraction/logic/Loadout';
 import { getBCDInflationRatio,isBCDVenting } from '../../logic/BCDSystem';
 import { getLightPolygon } from '../../render/RenderLight';
+import { getPlayerTorch } from '../../render/LaotangPlayer';
 import { isWebGLAvailable,uploadPolyData,uploadVPLData,uploadKarstBounceData,renderLightMask,renderVolumetricLight,getGLCanvas,getVolGLCanvas,getGLCanvasPixelSize } from '../../render/WebGLLight';
 import { drawGMPanel } from '../../gm/GMPanel';
 import { drawPerfHUD } from '../../debug/PerfHUD';
@@ -40,7 +41,7 @@ let foreground:any=null, foregroundCtx:CanvasRenderingContext2D|null=null;
 let backdropProjection:any=null;
 export function backdropProjectionStats(){return backdropProjection;}
 export function updateWorldAssets(){updateSharedWorldAssets();if(!activeWorld()&&foreground)foreground.width=foreground.height=1;}
-export function worldGraphicsStats(){const imageBytes=ASSETS.reduce((n,f)=>{const im=getImage('shore/'+f);return n+(im?im.width*im.height*4:0);},0);return {webgl:isWebGLAvailable(),pixelSize:getGLCanvasPixelSize(),sceneDecodedRGBABytes:imageBytes,foregroundRGBABytes:foreground?foreground.width*foreground.height*4:0,character:"original",rocks:getKarstTerrain(state.mazeRescue)?"continuous-karst":"original-circles",karst:karstStats(state.mazeRescue),surface:karstSurfaceStats(),volume:karstVolumeStats(),crossfade:true};}
+export function worldGraphicsStats(){const imageBytes=ASSETS.reduce((n,f)=>{const im=getImage('shore/'+f);return n+(im?im.width*im.height*4:0);},0);return {webgl:isWebGLAvailable(),pixelSize:getGLCanvasPixelSize(),sceneDecodedRGBABytes:imageBytes,foregroundRGBABytes:foreground?foreground.width*foreground.height*4:0,character:"laotang-2d-cloth-shoes",rocks:getKarstTerrain(state.mazeRescue)?"continuous-karst":"original-circles",karst:karstStats(state.mazeRescue),surface:karstSurfaceStats(),volume:karstVolumeStats(),crossfade:true};}
 function transform(){const c=state.camera;ctx.translate(logicW/2,logicH/2);ctx.scale(c.zoom,c.zoom);ctx.translate(-c.x-c.swayX,-c.y-c.swayY);}
 function gradient(y1:number,y2:number,stops:[number,string][]) {const g=ctx.createLinearGradient(0,y1,0,y2);for(const [t,c]of stops)g.addColorStop(t,c);return g;}
 function visible(x:number,y:number,w:number,h:number,v:any){return x+w>v.l&&x<v.r&&y+h>v.t&&y<v.b;}
@@ -133,13 +134,13 @@ function lighting(volumeMix:number) {
     if(waterScreen>=logicH)return;
     ctx.save();ctx.beginPath();ctx.rect(0,Math.max(0,waterScreen),logicW,logicH-Math.max(0,waterScreen));ctx.clip();
     if(isWebGLAvailable()){
-        const light=state.flashlightOn!==false&&w.wet>.3,range=CONFIG.lightRange;
-        const poly=light?getLightPolygon(player.x,player.y,player.angle,range,CONFIG.fov):[];surfacePoly=poly;
+        const light=state.flashlightOn!==false&&w.wet>.3,range=CONFIG.lightRange,torch=getPlayerTorch();
+        const poly=light?getLightPolygon(torch.x,torch.y,torch.angle,range,CONFIG.fov):[];surfacePoly=poly;
         uploadPolyData(poly,range);
         const terrain=getKarstTerrain(state.mazeRescue),sculpted=!!terrain&&terrain.generation!=='volume'&&CONFIG.karst.surfaceMode!=='baseline';
         const count=terrain?.generation==='volume'?0:uploadVPLData(poly,range)||0;
-        uploadKarstBounceData(light&&terrain&&sculpted?getKarstBounce(terrain,poly,player.x,player.y,player.angle,range):null);
-        const base={playerX:player.x,playerY:player.y,cameraX:c.x+c.swayX,cameraY:c.y+c.swayY,zoom:c.zoom,shakeX:0,shakeY:0,angle:player.angle,maxDist:range,
+        uploadKarstBounceData(light&&terrain&&sculpted?getKarstBounce(terrain,poly,torch.x,torch.y,torch.angle,range):null);
+        const base={playerX:torch.x,playerY:torch.y,bodyX:player.x,bodyY:player.y,cameraX:c.x+c.swayX,cameraY:c.y+c.swayY,zoom:c.zoom,shakeX:0,shakeY:0,angle:torch.angle,maxDist:range,
             flashlightActive:light,karstMode:!!terrain,karstEnhanced:sculpted,volumeMode:terrain?.generation==='volume',
             volumeBounce:getKarstVolumeBounceLights(),volumeBounceNormals:getKarstVolumeBounceNormals(),
             npcX:state.npc.x,npcY:state.npc.y,npcAngle:state.npc.angle,npcDist:range*.5,npcActive:false,polyCount:poly.length,vplCount:count};

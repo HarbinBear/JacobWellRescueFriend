@@ -2,11 +2,12 @@ const assert=require('assert/strict'),fs=require('fs'),path=require('path'),ts=r
 function compile(file,deps){const exports={};const source=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src',file+'.ts'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2016,module:ts.ModuleKind.CommonJS}}).outputText;new Function('exports','require',source)(exports,name=>{if(name in deps)return deps[name];throw Error('Missing '+name)});return exports}
 const originalNow=Date.now;let now=1000000,prep='loading',audible=false;Date.now=()=>now;
 try{
-  const state={screen:'mazeRescue',mazeRescue:{phase:'tape_rewind',tapeEntryStartedAt:now,tapeIntroTimer:0,tapePlaybackStarted:false,tapeNowPlayingAt:0,startTime:0,divingInTimer:0},npc:{active:true,x:0,y:0}};
+  const state={screen:'mazeRescue',wheel:{open:false},interaction:{},manualDrive:{activeTouches:{}},mazeRescue:{phase:'tape_rewind',tapeEntryStartedAt:now,tapeIntroTimer:0,tapePlaybackStarted:false,tapeNowPlayingAt:0,startTime:0,divingInTimer:0},npc:{active:true,x:0,y:0}};
   const player={o2:100,x:0,y:0},sounds=[];
   const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/logic/MazeLogic.ts'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2016,module:ts.ModuleKind.CommonJS}}).outputText;
   const deps={
     '../core/config':{CONFIG:{lifeDetector:{enabled:true,music:{enabled:true}}}},
+    '../world/continuous/Geometry':{activeWorld:()=>false},
     '../core/state':{state,player,particles:[],input:{},touches:{}},
     '../story/StoryManager':{StoryManager:class{showText(){throw Error('Entry must not use the generic text toast')}}},
     '../audio/AdaptiveMusic':{getAdaptiveMusicPreparation:()=>({status:prep,progress:prep==='ready'?1:.5}),getAdaptiveMusicClock:()=>({playing:audible})},
@@ -57,17 +58,18 @@ try{
   strings.length=0;maze.npcRescueHolding=true;encounter.drawRescueEncounterNote();assert.equal(strings.length,0,'Whisper yields to the binding interaction');
   maze.npcRescueHolding=false;now+=8100;encounter.drawRescueEncounterNote();assert.equal(strings.length,0,'Speech is transient');
   const cfg={CONFIG:{maze:{npcRescueRange:120,npcRescueHoldDuration:2,npcStunHoldDuration:.55}}};
-  const linkDeps={'../core/config':cfg,'../core/state':{state,player},'./RescueRagdoll':compile('logic/RescueRagdoll',{}),'../audio/AudioManager':{playSFX(){}}};
+  const linkDeps={'../core/config':cfg,'../core/state':{state,player,input:{move:0}},'./RescueRagdoll':compile('logic/RescueRagdoll',{}),'../audio/AudioManager':{playSFX(){}},'./Collision':{checkMazeCollision:()=>false},'../world/Visibility':{isLineOfSight:()=>true},'./Rope':{getRopeContact:()=>null,traceWovenRopes:()=>null}};
   const link=compile('logic/RescueLink',linkDeps);
-  const feedback=compile('render/RescueLinkFeedback',{...linkDeps,'./Canvas':{ctx:context,logicW:375,logicH:667},'./TapeDeckVisual':{cutPanel(){},TAPE:{paper:'#eee',ink:'#111'}}});
-  state.npc.x=50;state.npc.y=0;maze.npcStunned=true;maze.npcRescued=false;maze.npcRescueHolding=true;maze.npcRescueHoldStart=now;
-  now+=1000;link.updateRescueLink();assert(!maze.npcRescued);assert.equal(feedback.getRescueLinkFeedback().progress,.5);
+  const feedback=compile('render/RescueLinkFeedback',{...linkDeps,'../logic/RescueLink':link,'./Canvas':{ctx:context,logicW:375,logicH:667},'./TapeDeckVisual':{cutPanel(){},TAPE:{paper:'#eee',ink:'#111'}}});
+  const hold=ms=>{for(let t=0;t<ms;t+=50){now+=50;link.updateRescueLink();}};
+  state.npc.x=26;state.npc.y=0;maze.npcStunned=true;maze.npcRescued=false;link.beginRescueLink(1,now);
+  hold(1000);assert(!maze.npcRescued);assert(Math.abs(feedback.getRescueLinkFeedback().progress-.5)<1e-9);
   maze.npcRescueHolding=false;now+=2000;link.updateRescueLink();assert(!maze.npcRescued,'Release cancels completion');assert.equal(feedback.getRescueLinkFeedback().mode,'ready');
   maze.npcRescueHolding=true;maze.npcRescueHoldStart=now;state.npc.x=130;now+=2000;link.updateRescueLink();assert(!maze.npcRescued,'Drifting away cannot complete a hidden binding');assert.equal(feedback.getRescueLinkFeedback(),null);
-  state.npc.x=50;maze.npcRescueHolding=true;maze.npcRescueHoldStart=now;now+=2000;link.updateRescueLink();assert(maze.npcRescued);assert.equal(state.npc.state,'limp');assert.equal(feedback.getRescueLinkFeedback().mode,'secured');
+  state.npc.x=26;link.beginRescueLink(2,now);hold(2000);assert(maze.npcRescued);assert.equal(state.npc.state,'limp');assert.equal(feedback.getRescueLinkFeedback().mode,'secured');
   strings.length=0;feedback.drawRescueLinkFeedback();assert(strings.includes('好，打包带走。'));
   const securedAt=maze.npcSecuredAt;now+=4100;link.updateRescueLink();assert.equal(maze.npcSecuredAt,securedAt);assert.equal(feedback.getRescueLinkFeedback(),null,'Confirmation disappears; saved follow state cannot replay it');
-  const bcd=compile('render/RenderBCD',{'../core/config':{CONFIG:{screenWidth:375,screenHeight:667,bcd:{enabled:true,uiVisible:true}}},'../core/state':{state},'./Canvas':{ctx:context},'./TapeDeckVisual':{cutPanel(){},TAPE:{}},'../logic/BCDSystem':{getBCDRuntime:()=>({ascentWarn:1,descentWarn:1}),getBCDGaugeInfo:()=>({})}});
+  const bcd=compile('render/RenderBCD',{'../core/UILayout':{getUILayout:()=>({})},'../world/continuous/Geometry':{activeWorld:()=>false,world:()=>null},'../core/config':{CONFIG:{screenWidth:375,screenHeight:667,bcd:{enabled:true,uiVisible:true}}},'../core/state':{state},'./Canvas':{ctx:context},'./TapeDeckVisual':{cutPanel(){},TAPE:{}},'../logic/BCDSystem':{getBCDRuntime:()=>({ascentWarn:1,descentWarn:1}),getBCDGaugeInfo:()=>({})}});
   context.createLinearGradient=()=>({addColorStop(){}});strings.length=0;bcd.drawBCDWarnOverlay(1);
   assert.equal(strings.length,0,'BCD ascent/descent warnings retain color without instruction text');
   const menu=compile('render/RenderMenu',{'../core/config':{CONFIG:{}},'../core/state':{state:{story2:{nightIndex:0,knownNights:[]}}},'./Canvas':{ctx:context,logicW:375,logicH:667}});

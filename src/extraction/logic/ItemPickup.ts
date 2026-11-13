@@ -1,12 +1,12 @@
 // 靠近战利品时，补给按钮显示「拾取」。确认后入包，物件在下次下潜按种子重刷。
 
 import { state, player } from '../../core/state';
-import { CONFIG } from '../../core/config';
 import { getTreasureByRelicKind, getItemDef } from '../core/ExtractionRegistry';
 import { rollCondition, getItemDisplayName, computeItemPrice } from './Economy';
 import { addToBag, canFitInBag } from './Inventory';
 import { getExtractionState, ensureExtractionState } from '../core/ExtractionState';
 import type { Relic } from '../../logic/Relic';
+import { PICKUP_REACH, pickupReachFailure, pickupReachMessage, pickupReachDistance, facePickupPoint } from './PickupReach';
 import {
     findNearbyDroppedItem,
     pickupDroppedItem,
@@ -104,6 +104,8 @@ export function performPickupTarget(target: PickupTarget): PickupResult {
 export function performPickupDropped(droppedId: number): PickupResult {
     const it = findDroppedItemById(droppedId);
     if (!it) return { ok: false, reason: 'noRelic' };
+    const reachFailure = pickupReachFailure(it);
+    if (reachFailure) { pushPickupHint(pickupReachMessage(reachFailure), it.x, it.y); return { ok: false, reason: reachFailure }; }
 
     const def = getItemDef(it.itemId);
     if (!def) return { ok: false, reason: 'unknownItem' };
@@ -139,8 +141,7 @@ export function performPickupDropped(droppedId: number): PickupResult {
 // =============================================
 
 function pickupRange(): number {
-    const cfg: any = (CONFIG as any).extraction;
-    return (cfg && cfg.pickupRange) || 180;
+    return PICKUP_REACH;
 }
 
 /** 取拾取范围（导出供 UI 渲染调试圆圈） */
@@ -171,8 +172,8 @@ export function findNearbyPickupRelic(): Relic | null {
     let bestD = range;
     for (const r of relics) {
         if (pickedSet.has(r.id)) continue;
-        const d = Math.hypot(player.x - r.x, player.y - r.y);
-        if (d < bestD) { bestD = d; best = r; }
+        const d = pickupReachDistance(r);
+        if (d <= bestD && !pickupReachFailure(r)) { bestD = d; best = r; }
     }
     return best;
 }
@@ -209,6 +210,9 @@ export interface PickupResult {
 export function performPickup(relicId: number): PickupResult {
     const relic = findRelicByIdInMaze(relicId);
     if (!relic) return { ok: false, reason: 'noRelic' };
+    if (getExtractionState()?.diveSession.pickedRelicIds.indexOf(relic.id) >= 0) return { ok: false, reason: 'noRelic' };
+    const reachFailure = pickupReachFailure(relic);
+    if (reachFailure) { pushPickupHint(pickupReachMessage(reachFailure), relic.x, relic.y); return { ok: false, reason: reachFailure }; }
 
     // 用 relic.kind 查物品定义（kind 与 itemId 同名）
     const def = getTreasureByRelicKind(relic.kind);
@@ -298,6 +302,7 @@ export function resetPickupForDive(): void {
 export function startCarryItemAnim(itemKind: string, fromX: number, fromY: number): void {
     const ca = player.carryItemAnim;
     if (!ca) return;
+    facePickupPoint({ x: fromX, y: fromY });
     ca.active = true;
     ca.timer = 0;
     // 75 帧 ≈ 1.25s（A 0.31s + B 0.38s + C 0.38s + D 0.19s）

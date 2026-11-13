@@ -35,7 +35,7 @@ export const gameplayConfig = {
         approachSpeed: 1.35,
         ropeFadeMs: 900,          // 已拆除整段下沉淡出，非永久物理绳
         freedNetFrames: 72,
-        tetherSlack: 72,
+        tetherSlack: 86, // 侧视老唐腰扣在身后，给绑腰后绕到网柄剪网留出余量
         tetherStretch: 46,
         tetherSpring: .022,
         maxPlayerLinks: 4,
@@ -61,7 +61,7 @@ export const gameplayConfig = {
         amountMax: 35,                  // 最高补充氧气百分点
 
         // 交互
-        pickRange: 90,                  // 进入多近可开始安装（像素）
+        pickRange: 30,                  // 侧视角色实际伸手安装范围（像素）
         installDuration: 1.2,           // 按住多少秒完成安装
 
         // 视觉
@@ -298,7 +298,7 @@ export const gameplayConfig = {
     // 详见 .codebuddy/rules/design/extraction/
     extraction: {
         enabled: true,                  // 主开关：关闭后所有撤离 UI 隐藏，迷宫模式回退现状
-        pickupRange: 180,               // 玩家拾取战利品的距离（像素）
+        pickupRange: 30,                // 玩家伸手能接触战利品的距离（像素）
         debugPickupOverlay: false,      // 调试可视化：拾取范围圆圈 + Relic 距离标签（GM 面板可开关）
     },
 

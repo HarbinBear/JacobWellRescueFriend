@@ -16,7 +16,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
      if(frames<1200){setTimeout(batch,1);return;}Date.now=originalNow;w.hidden=false;g.input.move=0;resolve({start:p,end:{x:g.player.x,y:g.player.y},frames,maxMove,violations});}batch();})`);
    report.cases.push(r);assert.equal(r.violations.length,0,JSON.stringify(r));
   }
-  report.frames=report.cases.reduce((n,r)=>n+r.frames,0);report.graphics=await ev('DeepTapeGame.world.render.worldGraphicsStats()');assert.equal(report.graphics.character,'original');assert.equal(report.graphics.rocks,'continuous-karst');
+  report.frames=report.cases.reduce((n,r)=>n+r.frames,0);report.graphics=await ev('DeepTapeGame.world.render.worldGraphicsStats()');assert.equal(report.graphics.character,'laotang-2d-cloth-shoes');assert.equal(report.graphics.rocks,'continuous-karst');
   report.errors=b.errors;assert.equal(b.errors.length,0);report.status='passed';fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
  }catch(e){report.status='failed';report.error=String(e);report.errors=b.errors;fs.writeFileSync(path.join(OUT,'report.json'),JSON.stringify(report,null,2));throw e;}
  finally{await b.close();}

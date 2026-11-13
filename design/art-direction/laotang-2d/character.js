@@ -1,6 +1,7 @@
 // 老唐的二维分层绘制。所有关节点来自 motion.js，绘制不推进模拟时间。
 // 设计单位：全身约 170，头约 24；朝右，背朝上。无外部图片、模型或运行库。
 const TAU = Math.PI * 2;
+const xy = p => [p.x, p.y];
 const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 const add = (p, x, y) => ({ x: p.x + x, y: p.y + y });
 const normal = (a, b) => {
@@ -53,36 +54,54 @@ function fabricLimb(ctx, a, b, c, widths, colors) {
   return { n1, n2, nm };
 }
 
-function fin(ctx, ankle, toe, bend, far) {
-  const a = Math.atan2(toe.y - ankle.y, toe.x - ankle.x);
-  ctx.save(); ctx.translate(ankle.x, ankle.y); ctx.rotate(a);
-  // 脚踝与脚背留在裤脚和脚蹼之间，不能让小腿直接接叶片。
-  path(ctx, [['moveTo', -2, -3.4], ['lineTo', 7, -3], ['quadraticCurveTo', 11, -3, 13, .8],
-    ['lineTo', 11, 3.9], ['lineTo', 3, 3.5], ['lineTo', -2, 2.8], ['closePath']], far ? '#8d9388' : '#b3ad95');
-  const flutter = Math.max(-1, Math.min(1, bend || 0)) * 4;
-  path(ctx, [['moveTo', 7, -3], ['quadraticCurveTo', 16, -5, 29, -5 + flutter],
-    ['lineTo', 31, 4.4 + flutter], ['quadraticCurveTo', 21, 5, 11, 3.7],
-    ['quadraticCurveTo', 6, 1.5, 7, -3], ['closePath']],
-  gradient(ctx, { x: 10, y: -4 }, { x: 15, y: 6 }, far ? ['#294347', '#162c33'] : ['#3d5558', '#1b3039']));
-  path(ctx, [['moveTo', 12, -2.1], ['quadraticCurveTo', 22, -2.5, 29, -2.5 + flutter]], null, far ? '#3f5351' : '#66766f', .7);
-  path(ctx, [['moveTo', 3, -3.6], ['quadraticCurveTo', 1.2, .1, 4, 3.5]], null, '#283e42', 1.7);
+/** The ankle is the pivot, +X points toward the toe, +Y is the sole. */
+export function drawClothShoe(ctx, ankle, angle, far = false) {
+  ctx.save(); ctx.translate(ankle.x, ankle.y); ctx.rotate(angle);
+  // 后跟独立凸出；脚背由踝前斜降到鞋头，不沿小腿直接延长。
+  path(ctx, [['moveTo', -4.2, -2.7], ['quadraticCurveTo', -6.3, -1.1, -6.1, 2.7],
+    ['quadraticCurveTo', -6.2, 5.6, -3.3, 5.7], ['lineTo', 10.8, 5.7],
+    ['quadraticCurveTo', 15.8, 5.4, 15.4, 2.6], ['quadraticCurveTo', 15.2, .3, 11.9, -.3],
+    ['quadraticCurveTo', 7.3, -.6, 3.3, -4.1], ['lineTo', -.6, -4.1], ['closePath']],
+    gradient(ctx, {x: 0, y: -4}, {x: 0, y: 6}, far ? ['#354148','#283338','#19292e'] : ['#48535a','#303f46','#24343a']));
+  // 窄鞋口露出脚踝；靠近后跟的一边高，足背一边低。
+  path(ctx, [['moveTo', -3.8, -2.5], ['quadraticCurveTo', -.6, -4.2, 2.9, -3.6],
+    ['lineTo', 4.2, -1.8], ['quadraticCurveTo', .4, -.6, -3.8, -1], ['closePath']], far ? '#1e2e33' : '#1a2d34');
+  path(ctx, [['moveTo', -2.9, -3], ['quadraticCurveTo', -.6, -4, 1.9, -3.3],
+    ['lineTo', 2.5, -1.8], ['quadraticCurveTo', .1, -.9, -2.7, -1.3], ['closePath']], far ? '#92988b' : '#bdb59c');
+  // 薄千层布底：跟部支撑、足弓略收、前掌平直，鞋头向上包住。
+  path(ctx, [['moveTo', -6, 3.5], ['quadraticCurveTo', -3.6, 4.7, .3, 3.7],
+    ['quadraticCurveTo', 5.8, 4.8, 12, 4.1], ['quadraticCurveTo', 14.2, 3.9, 15.4, 2.7],
+    ['lineTo', 15.2, 4.6], ['quadraticCurveTo', 14.4, 6.3, 10.7, 6.5], ['lineTo', -3.8, 6.5],
+    ['quadraticCurveTo', -6.4, 6.2, -6, 3.5], ['closePath']], far ? '#8e9588' : '#c4c2a9');
+  path(ctx, [['moveTo', -4.8, 5.4], ['quadraticCurveTo', 2.9, 5.3, 10.4, 5.4]], null, far ? '#546761' : '#7e8b7b', .55);
+  path(ctx, [['moveTo', 4.9, -.9], ['quadraticCurveTo', 8.1, 1.2, 12.3, 1.4]], null, far ? '#4c5b5c' : '#6e7977', .75);
+  path(ctx, [['moveTo', -4.4, -.6], ['quadraticCurveTo', -4.9, 1.2, -4.2, 3.1]], null, far ? '#495856' : '#687671', .7);
   ctx.restore();
 }
 
-function leg(ctx, hip, knee, ankle, toe, far, bend) {
+function leg(ctx, hip, knee, ankle, toe, far, footAngle) {
   const cuff = mix(knee, ankle, .77);
   const colors = far ? ['#334e64', '#253e55', '#1d3349'] : ['#57748b', '#3a5673', '#263e58'];
-  fabricLimb(ctx, hip, knee, cuff, [7.6, 5.9, 4.2], colors);
   const n = normal(knee, ankle), nk = normal(hip, knee);
-  path(ctx, [['moveTo', ...Object.values(offset(cuff, n, -3.6))], ['lineTo', ...Object.values(offset(ankle, n, -2.7))],
-    ['lineTo', ...Object.values(offset(ankle, n, 2.7))], ['lineTo', ...Object.values(offset(cuff, n, 3.6))], ['closePath']], far ? '#939889' : '#b9b39b');
+  const middle = mix(knee, cuff, .48), calf = mix(knee, cuff, .36);
+  const a = offset(hip, nk, -7.4), b = offset(knee, nk, -5.2), c = offset(cuff,n,-3.4);
+  const d = offset(cuff,n,3.6), e = offset(knee,nk,5.3), f = offset(hip,nk,7.4);
+  // 前侧胫骨较直；后侧小腿肚较饱满，再向细踝收窄。
+  path(ctx, [['moveTo',a.x,a.y], ['quadraticCurveTo',...xy(offset(mix(hip,knee,.55),nk,-7.2)),b.x,b.y],
+    ['quadraticCurveTo',...xy(offset(middle,n,-4.4)),c.x,c.y], ['lineTo',d.x,d.y],
+    ['quadraticCurveTo',...xy(offset(calf,n,7.3)),e.x,e.y],
+    ['quadraticCurveTo',...xy(offset(mix(hip,knee,.5),nk,8)),f.x,f.y], ['closePath']],
+    gradient(ctx,offset(knee,n,-6),offset(knee,n,8),colors));
+  path(ctx, [['moveTo', ...xy(offset(cuff, n, -3.6))], ['lineTo', ...xy(offset(ankle, n, -2.7))],
+    ['lineTo', ...xy(offset(ankle, n, 2.7))], ['lineTo', ...xy(offset(cuff, n, 3.6))], ['closePath']], far ? '#939889' : '#b9b39b');
   const rollBottom = mix(knee, ankle, .85);
-  path(ctx, [['moveTo', ...Object.values(offset(cuff, n, -4.3))], ['lineTo', ...Object.values(offset(rollBottom, n, -4.4))],
-    ['lineTo', ...Object.values(offset(rollBottom, n, 4.4))], ['lineTo', ...Object.values(offset(cuff, n, 4.3))], ['closePath']], far ? '#526879' : '#81929a');
+  path(ctx, [['moveTo', ...xy(offset(cuff, n, -4.3))], ['lineTo', ...xy(offset(rollBottom, n, -4.4))],
+    ['lineTo', ...xy(offset(rollBottom, n, 4.4))], ['lineTo', ...xy(offset(cuff, n, 4.3))], ['closePath']], far ? '#526879' : '#81929a');
   line(ctx, [offset(rollBottom, n, -4.1), offset(rollBottom, n, 4.1)], far ? '#263e50' : '#415a70', .8);
   line(ctx, [offset(mix(hip, knee, .5), nk, -5.2), offset(knee, nk, -3.2), offset(mix(knee, cuff, .3), n, -3.5)], far ? '#3a5265' : '#61798b', .65);
   line(ctx, [offset(knee, nk, 3), add(knee, -2, 0), offset(mix(knee, cuff, .17), n, 2.8)], far ? '#213a4e' : '#2e4862', .8);
-  fin(ctx, ankle, toe, bend, far);
+  const angle = Number.isFinite(footAngle) ? footAngle : Math.atan2(ankle.y - knee.y, ankle.x - knee.x) - .8;
+  drawClothShoe(ctx, ankle, angle, far);
 }
 
 function hand(ctx, elbow, wrist, far, grasp = 0) {
@@ -193,9 +212,9 @@ export function drawCharacter(ctx, pose, options = {}) {
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
   const farHip=add(p.hip,0,-2.6), nearHip=add(p.hip,-1,3.8);
   const farShoulder=add(p.chest,1,-5), nearShoulder=add(p.chest,-1,2.5);
-  leg(ctx,farHip,p.farKnee,p.farAnkle,p.farToe,true,p.farFinBend);
+  leg(ctx,farHip,p.farKnee,p.farAnkle,p.farToe,true,p.farFootAngle);
   arm(ctx,farShoulder,p.farElbow,p.farHand,true,p.reach||0);
-  leg(ctx,nearHip,p.nearKnee,p.nearAnkle,p.nearToe,false,p.nearFinBend);
+  leg(ctx,nearHip,p.nearKnee,p.nearAnkle,p.nearToe,false,p.nearFootAngle);
   torso(ctx,p,time,effort);
   head(ctx,p,time);
   arm(ctx,nearShoulder,p.nearElbow,p.nearHand,false,p.reach||0);

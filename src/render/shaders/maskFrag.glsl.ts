@@ -9,7 +9,8 @@ varying vec2 v_uv;
 
 // 屏幕与相机
 uniform vec2 u_resolution;
-uniform vec2 u_playerPos;   // 玩家位置（光源中心）
+uniform vec2 u_playerPos;   // 手电镜头位置
+uniform vec2 u_bodyPos;     // 近身可读性仍以角色躯干为中心
 uniform vec2 u_cameraPos;   // 相机位置（屏幕中心对应的世界坐标）
 uniform float u_zoom;
 uniform vec2 u_shake;
@@ -218,11 +219,12 @@ void main() {
         vec3 transmission = exp(-u_extinction * (dist * 1.48 + 34.0));
         float luminance = dot(transmission, vec3(0.2126, 0.7152, 0.0722));
         float incident = (spill * 0.65 + hot * 0.55) * visible * fall * luminance * u_flashlightActive;
-        float self = (1.0 - smoothstep(12.0, 90.0, dist)) * 0.42;
+        float bodyDist = length(worldPos - u_bodyPos);
+        float self = (1.0 - smoothstep(12.0, 90.0, bodyDist)) * 0.42;
         float indirect = exp(-dist / 170.0) * 0.065 * u_flashlightActive * u_karstScatter;
         if (u_volumeMode > 0.5) {
             // 角色近身保留全向可读性，关灯也能辨认身体；90单位外归零，不铺成全室光晕。
-            self = (1.0 - smoothstep(30.0, 90.0, dist)) * 0.60;
+            self = (1.0 - smoothstep(30.0, 90.0, bodyDist)) * 0.60;
             indirect = volumeReflectedLight(worldPos);
         }
         vec3 bounce=u_karstMode>1.5?karstReflectedWater(worldPos):vec3(0.0);
@@ -242,7 +244,7 @@ void main() {
     }
     
     // 自身发光
-    float selfDist = length(worldPos - u_playerPos);
+    float selfDist = length(worldPos - u_bodyPos);
     if (selfDist < u_selfGlowRadius) {
         float selfT = selfDist / u_selfGlowRadius;
         float selfGlow = u_selfGlowIntensity * (1.0 - smoothFade(selfT));
