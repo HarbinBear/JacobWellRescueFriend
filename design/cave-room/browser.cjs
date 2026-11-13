@@ -3,7 +3,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 // A dedicated headless browser, never the user's existing Chrome session.
-async function openReviewBrowser(url, width = 1000, height = 900) {
+async function openReviewBrowser(url, width = 1000, height = 900, readyExpression = '!!window.DeepTapeGame') {
     const root = path.resolve(__dirname, '../..');
     const cache = path.join(root, 'node_modules/.cache/jwr-review');
     fs.mkdirSync(cache, { recursive: true });
@@ -65,10 +65,10 @@ async function openReviewBrowser(url, width = 1000, height = 900) {
         }
         await command('Page.navigate', { url });
         for (let i = 0; i < 100; i++) {
-            if (await evaluate('!!window.DeepTapeGame')) break;
+            if (await evaluate(readyExpression)) break;
             await new Promise(resolve => setTimeout(resolve, 100));
         }
-        if (!await evaluate('!!window.DeepTapeGame')) throw new Error('Game did not initialize');
+        if (!await evaluate(readyExpression)) throw new Error('Preview did not initialize: ' + readyExpression);
         async function mouse(type, x, y, button = 'left') {
             await command('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : button, buttons: type === 'mouseReleased' ? 0 : 1, clickCount: type === 'mouseMoved' ? 0 : 1 });
         }

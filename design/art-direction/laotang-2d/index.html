@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071b20">
+  <title>老唐 · 水下 | 2D 动作试验</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="study">
+    <header class="masthead">
+      <a class="wordmark" href="#stage" aria-label="进入老唐水下动作舞台"><span class="mark">井</span><span>雅各布井<span class="wordmark-sub">JACOB'S WELL</span></span></a>
+      <div class="edition"><span class="live-dot"></span> 角色动作试验 <span class="edition-number">02 / 2D</span></div>
+    </header>
+
+    <section class="stage" id="stage" aria-label="老唐水下角色动画，选择自由游动后可使用方向键或拖动控制">
+      <canvas id="scene" tabindex="0" aria-label="水下动作舞台">此演示需要支持 Canvas 的浏览器。</canvas>
+      <div class="stage-heading" aria-hidden="true"><p class="eyebrow">LAOTANG / UNDERWATER</p><h1>自在水下。</h1><p class="stage-subtitle">一身蓝布，一条白毛巾。</p></div>
+      <div class="view-controls" role="group" aria-label="观看距离">
+        <button type="button" data-view="close" aria-pressed="true">近看</button>
+        <button type="button" data-view="game" aria-pressed="false">游戏尺寸</button>
+        <button type="button" data-view="studio" aria-pressed="false">动作台</button>
+      </div>
+      <div class="stage-bottom"><div class="action-caption"><span class="caption-index" id="action-index">01</span><div><h2 id="action-title">悬停</h2><p id="action-description">轻轻扫水，让身体停在水里。</p></div></div><p class="scene-hint" id="scene-hint">动作巡演中 · 可随时选一个动作</p></div>
+      <div class="progress" aria-hidden="true"><span id="progress-fill"></span></div>
+      <div class="touch-hint" id="touch-hint" hidden>按住并拖动，带老唐游一段</div>
+    </section>
+
+    <section class="control-deck" aria-label="动画控制">
+      <div class="deck-top"><div class="mode-controls" role="group" aria-label="演示模式"><button class="mode-button active" id="tour-button" type="button" aria-pressed="true"><span aria-hidden="true">↻</span> 动作巡演</button><button class="mode-button" id="free-button" type="button" aria-pressed="false"><span aria-hidden="true">↗</span> 自由游动</button></div><div class="playback-controls"><button type="button" id="pause-button" aria-label="暂停动画" aria-pressed="false"><span id="pause-symbol" aria-hidden="true">Ⅱ</span><span id="pause-label">暂停</span></button><button type="button" id="speed-button" aria-pressed="false">0.5× 慢放</button><button type="button" id="reset-button" aria-label="重置动作与人物位置">重置</button><button type="button" id="settings-button" aria-expanded="false" aria-controls="settings">细节 <span aria-hidden="true">＋</span></button></div></div>
+      <div class="action-list" id="actions" role="group" aria-label="选择原地观察的动作"></div>
+      <div class="settings" id="settings" hidden><label><input type="checkbox" id="current-toggle" checked> 轻微水流</label><label><input type="checkbox" id="skeleton-toggle"> 观察关节</label><span>选择单个动作时，人物留在原处，方便看清身体变化。</span></div>
+    </section>
+    <footer class="page-footer"><p>蓝布工装 · 卷起裤脚 · 白毛巾</p><p id="keyboard-help">自由游动：WASD / 方向键 · Shift 发力 · 空格暂停</p><span class="prototype-tag">独立动作小样</span></footer>
+    <p class="sr-only" aria-live="polite" id="announcement"></p>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
