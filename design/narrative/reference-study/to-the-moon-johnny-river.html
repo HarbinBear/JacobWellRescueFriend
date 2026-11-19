@@ -124,11 +124,15 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
 .bilingual p { margin: 0; }
 .bilingual [lang="en"] { font: 1.06rem/1.61 Georgia, serif; }
 .bilingual.note { background: #f1f6f2; border-radius: 0 0 .4rem .4rem; }
+.excerpt { background: #f7f5ee; border-block-start: 1px solid var(--border); }
+.excerpt-heading { padding: .7rem clamp(1rem, 3vw, 2rem); }
+.excerpt-heading h3 { margin: 0; color: var(--ink); font-size: .95rem; }
+.excerpt-heading p { margin: .18rem 0 0; color: var(--muted); font-size: .86rem; }
 .references { padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--border); color: var(--muted); }
 .references h2 { margin: 0 0 .55rem; color: var(--ink); font: 700 1.25rem/1.4 var(--serif); }
 .references p { max-width: 76ch; margin: .5rem 0; }
 .references ul { margin: .75rem 0 0; padding-inline-start: 1.25rem; }
-.bilingual .note-label { display: block; margin-bottom: .2rem; color: var(--accent); font: 700 .78rem/1.5 var(--sans); }
+.bilingual .line-label { display: block; margin-bottom: .2rem; color: var(--accent); font: 700 .78rem/1.5 var(--sans); }
 
 @media (max-width: 68rem) {
   .layout { grid-template-columns: 1fr; }
@@ -162,7 +166,7 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
       <p class="subtitle" lang="en">Johnny &amp; River</p>
     </div>
     <div class="provenance">
-      <p>逐场中英转述与原作定位，从童年初遇到两座墓。按游戏揭示顺序阅读，或沿人物时间线重读。</p>
+      <p>逐场中英转述与原作定位，从童年初遇到两座墓。在场景标签中选「原文短引」可查看双语对白选句。</p>
       <p>本机 Steam macOS 版 · App 206440 · Build 23897596</p>
       <p><span class="spoilers">含完整剧情剧透</span> · <a href="#sources">来源与定位</a></p>
     </div>
@@ -172,7 +176,7 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
 <div class="wrap layout">
   <form class="controls" id="controls" role="search" aria-label="查找场景">
     <label class="control">
-      <span class="control-label">搜索场景和叙述</span>
+      <span class="control-label">搜索场景、叙述和短引</span>
       <input id="query" type="search" placeholder="灯塔、纸兔、lighthouse…" autocomplete="off">
     </label>
     <label class="control">
@@ -209,6 +213,7 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
 <footer class="wrap references" id="sources">
   <h2>来源与定位</h2>
   <p>主体取自本机 Steam macOS 版正篇的场景和事件。<code>Map036（E004）</code> 指原作数据中的第 36 张地图、第 4 个事件。地点描述可用于回到游戏复看。简中游戏保留 Johnny 和 River 等角色标签，页面采用「约翰尼」「瑞娃」等音译。</p>
+  <p>「原文短引」标出说话人，并排显示本机版本的官方简中与英文。场景附有游玩中的触发位置，可回游戏查看上下文。</p>
   <p>人物时间线先排原有经历，随后接临终调查、改写记忆和现实尾声。调查中的复访放在医生执行操作的位置。终场婚礼等蒙太奇片段归在发射场，游戏没有交代这些片段各自的具体日期。</p>
   <ul>
     <li>游戏设定和倒叙框架 · <a href="https://freebirdgames.com/games/to-the-moon/">Freebird Games 官方游戏页</a> · <a href="https://store.steampowered.com/app/206440/To_the_Moon/?l=schinese">Steam 简中发行页</a></li>
@@ -233,6 +238,15 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
     </header>
     <div class="beats"></div>
   </article>
+</template>
+<template id="excerpt-template">
+  <section class="excerpt">
+    <header class="excerpt-heading">
+      <h3>原文短引</h3>
+      <p></p>
+    </header>
+    <div class="excerpt-lines"></div>
+  </section>
 </template>
 <template id="bilingual-template">
   <div class="bilingual">
@@ -354,8 +368,22 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
       "安雅",
       "折纸兔",
       "钢琴曲",
-      "房子"
+      "房子",
+      "原文短引"
     ],
+    "excerpt": {
+      "location": "第一幕 · 从雨中的墓地进入灯塔，上到塔顶，用鸭嘴兽跳转到病榻。两句分别出现在描述纸兔和弹琴前 · Map036 / E004 / 第1页",
+      "lines": [
+        {
+          "speaker": ["瑞娃", "River"],
+          "text": ["还有呢？", "What else?"]
+        },
+        {
+          "speaker": ["约翰尼", "Johnny"],
+          "text": ["我写了一首曲子。是为你而写的。", "I wrote a song. It's for you."]
+        }
+      ]
+    },
     "beats": [
       [
         "钱只够应付昂贵的治疗和未完工的房子中的一项。约翰尼试着说两边都能负担，瑞娃已经算过账，要求他尊重她的决定。",
@@ -464,8 +492,18 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
     "loc": "旧居卧室与折纸房 · Map059/057/061/060（E009）",
     "cues": [
       "折纸兔",
-      "婚后坦白"
+      "婚后坦白",
+      "原文短引"
     ],
+    "excerpt": {
+      "location": "第一幕 · 到旧居的楼下，进大厅左侧的房间查看剪短头发、正在折纸的瑞娃 · Map060 / E009 / 第1至2页",
+      "lines": [
+        {
+          "speaker": ["瑞娃", "River"],
+          "text": ["还有呢？", "What else?"]
+        }
+      ]
+    },
     "beats": [
       [
         "约翰尼发现瑞娃一早剪了头发，还在折兔子。她让他描述留给他的黄色纸兔，听完颜色与外形后继续追问。他只看见一只普通的纸兔。",
@@ -634,8 +672,18 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
     "loc": "电影院内外、重新进场 · Map026/027（E035）/064",
     "cues": [
       "校园邀约",
-      "沟通"
+      "沟通",
+      "原文短引"
     ],
+    "excerpt": {
+      "location": "第一幕 · 在影院记忆中看完影厅片段，出厅到外侧触发两人对话 · Map027 / E035 / 第1页",
+      "lines": [
+        {
+          "speaker": ["瑞娃", "River"],
+          "text": ["这有什么关系吗……？", "What difference does it make . . . ?"]
+        }
+      ]
+    },
     "beats": [
       [
         "约翰尼以为瑞娃没来，瑞娃却比他先进场，还看见了他。约翰尼期待两人坐在一起。瑞娃理解的共同看电影，是同一时间在同一房间看同一部片。",
@@ -885,8 +933,18 @@ h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-
       "月亮",
       "安雅",
       "折纸兔",
-      "沟通"
+      "沟通",
+      "原文短引"
     ],
+    "excerpt": {
+      "location": "第三幕 · 从嘉年华跟着童年约翰尼沿小路走到山崖，在两人找星图时听到 · Map077 / E001 / 第2页",
+      "lines": [
+        {
+          "speaker": ["瑞娃", "River"],
+          "text": ["还有呢？", "What else?"]
+        }
+      ]
+    },
     "beats": [
       [
         "瑞娃来到约翰尼坐着的地方。两人聊名字和是否一定要显得特别，接着抬头找星图。瑞娃请约翰尼说出他看见了什么，再追问他还有什么可看见。两人把星星连成兔子，月亮补上了兔子的肚子。",
@@ -1140,16 +1198,15 @@ function addOptions(select, values) {
   }
 }
 
-function makeBilingual(text, note = false) {
+function makeBilingual(text, labels = []) {
   const pair = byId("bilingual-template").content.firstElementChild.cloneNode(true);
   const columns = [...pair.children];
-  pair.classList.toggle("note", note);
   for (const [i, column] of columns.entries()) {
     column.querySelector("p").textContent = text[i];
-    if (note) {
+    if (labels[i]) {
       const label = document.createElement("strong");
-      label.className = "note-label";
-      label.textContent = i === 0 ? "研读观察" : "Reading note";
+      label.className = "line-label";
+      label.textContent = labels[i];
       column.prepend(label);
     }
   }
@@ -1193,8 +1250,19 @@ function createRecord(scene) {
   for (const beat of scene.beats) {
     beats.append(makeBilingual(beat));
   }
+  if (scene.excerpt) {
+    const excerpt = byId("excerpt-template").content.firstElementChild.cloneNode(true);
+    excerpt.querySelector(".excerpt-heading p").textContent = scene.excerpt.location;
+    const lines = excerpt.querySelector(".excerpt-lines");
+    for (const {speaker, text} of scene.excerpt.lines) {
+      lines.append(makeBilingual(text, speaker));
+    }
+    beats.append(excerpt);
+  }
   if (scene.note?.length) {
-    beats.append(makeBilingual(scene.note, true));
+    const note = makeBilingual(scene.note, ["研读观察", "Reading note"]);
+    note.classList.add("note");
+    beats.append(note);
   }
 
   const item = document.createElement("li");
@@ -1209,6 +1277,7 @@ function createRecord(scene) {
   const searchable = normalize([
     scene.zh, scene.en, scene.loc, scene.act, scene.track, ...scene.cues,
     ...scene.beats.flat(), ...(scene.note ?? []),
+    scene.excerpt?.location, ...(scene.excerpt?.lines.flatMap(({speaker, text}) => [...speaker, ...text]) ?? []),
   ].join(" "));
   return { scene, article, item, link, number, cueButtons, searchable };
 }
