@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>《去月球》｜约翰尼与瑞娃的感情线</title>
+<style>
+:root {
+  --paper: #f6f6f2;
+  --surface: #fff;
+  --ink: #1d2c2f;
+  --muted: #526268;
+  --border: #d7dedb;
+  --accent: #245b55;
+  --soft: #e5efea;
+  --night: #183330;
+  --moon: #f6e4b8;
+  --gutter: clamp(1rem, 4vw, 3.25rem);
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --serif: "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1rem; }
+body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.7 var(--sans); }
+a { color: var(--accent); text-underline-offset: .2em; }
+button, input, select { font: inherit; }
+button, select { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 3px solid #956928;
+  outline-offset: 3px;
+}
+[hidden] { display: none !important; }
+
+.wrap { width: min(100%, 94rem); margin-inline: auto; padding-inline: var(--gutter); }
+.skip { position: absolute; top: .5rem; left: .5rem; z-index: 2; padding: .5rem 1rem; background: var(--surface); }
+.skip:not(:focus) { clip-path: inset(50%); }
+.masthead { color: #eef4ee; background: var(--night); border-bottom: .25rem solid #c9ad73; }
+.masthead .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 23rem);
+  gap: 1.75rem 4rem;
+  align-items: end;
+  padding-block: clamp(2.25rem, 6vw, 5rem);
+}
+.game-title { margin: 0 0 .45rem; color: var(--moon); font-size: .92rem; font-weight: 650; }
+h1 { margin: 0; font: 700 clamp(2.1rem, 5vw, 4.15rem)/1.16 var(--serif); letter-spacing: -.025em; }
+.subtitle { margin: .75rem 0 0; color: #d0e0da; font: 400 clamp(1.2rem, 2.25vw, 1.75rem)/1.25 Georgia, serif; }
+.provenance { border-inline-start: 1px solid #6a827a; padding-inline-start: 1.25rem; font-size: .89rem; }
+.provenance p { margin: 0; }
+.provenance p + p { margin-top: .4rem; }
+.provenance a { color: var(--moon); }
+.provenance .spoilers { color: var(--moon); font-weight: 650; }
+
+.layout { display: grid; grid-template-columns: clamp(12.75rem, 20vw, 17rem) minmax(0, 1fr); gap: 1.5rem 2.25rem; padding-block: 2rem 4rem; }
+.controls { grid-column: 1 / -1; display: grid; grid-template-columns: 1.35fr minmax(9rem, 1fr) minmax(8rem, 1fr) max-content; align-items: end; gap: .75rem 1rem; }
+.control { display: grid; min-width: 0; gap: .2rem; }
+.control-label, legend { color: var(--muted); font-size: .85rem; font-weight: 700; }
+.control input, .control select, .reset {
+  width: 100%;
+  min-height: 2.7rem;
+  padding: .48rem .65rem;
+  border: 1px solid #a6b6af;
+  border-radius: .35rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+.reset { padding-inline: .85rem; color: var(--accent); font-weight: 650; }
+.reset:hover:not(:disabled) { background: var(--soft); }
+.reset:disabled { opacity: .55; cursor: default; }
+.order-picker { grid-column: 1 / -1; margin: 0; border: 0; padding: 0; }
+.order-picker legend { padding: 0; margin-bottom: .2rem; }
+.order-options { display: inline-flex; gap: .2rem; border: 1px solid #a6b6af; border-radius: .35rem; padding: .16rem; background: var(--surface); }
+.order-options label { position: relative; cursor: pointer; }
+.order-options input { position: absolute; opacity: 0; }
+.order-options span { display: block; min-height: 2.25rem; padding: .25rem .7rem; border-radius: .25rem; color: var(--accent); }
+.order-options span:hover { background: var(--paper); }
+.order-options input:checked + span { color: #fff; background: var(--accent); font-weight: 650; }
+.order-options input:focus-visible + span { outline: 3px solid #956928; outline-offset: 1px; }
+
+.scene-index { min-width: 0; }
+.scene-index details { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; padding: .85rem .65rem; border-block: 1px solid var(--border); }
+.scene-index summary { cursor: pointer; padding-inline: .3rem; color: var(--ink); font-weight: 700; }
+.scene-index ol { display: grid; gap: .12rem; margin: .6rem 0 0; padding: 0; list-style: none; }
+.scene-index a { display: grid; grid-template-columns: 2.25ch 1fr; align-items: baseline; gap: .65rem; padding: .32rem .3rem; border-radius: .25rem; font-size: .9rem; line-height: 1.45; text-decoration: none; }
+.scene-index a:hover, .scene-index a[aria-current="location"] { background: var(--soft); }
+.index-number { text-align: end; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.catalog { min-width: 0; }
+.catalog:focus { outline: none; }
+.status { margin: 0 0 .8rem; color: var(--muted); font-size: .89rem; }
+.empty { padding: 1.25rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface); }
+.empty p { margin: 0; }
+
+.scenes { display: grid; gap: 1.5rem; }
+.scene { min-width: 0; border: 1px solid var(--border); border-radius: .45rem; background: var(--surface); }
+.scene:target { border-color: #65948a; box-shadow: 0 0 0 2px var(--soft); }
+.scene-heading { padding: 1.3rem clamp(1rem, 3vw, 2rem); }
+.scene-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; color: var(--muted); font-size: .81rem; }
+.scene-meta p { margin: 0; }
+.scene-meta .track { color: var(--accent); font-weight: 700; }
+.scene-title { margin: .4rem 0 .24rem; font: 700 clamp(1.45rem, 2.85vw, 2.15rem)/1.35 var(--serif); }
+.scene-en { margin: 0; color: var(--muted); font: 1.14rem/1.4 Georgia, serif; }
+.scene-location { margin: .7rem 0 0; color: var(--muted); font-size: .86rem; }
+.cues { display: flex; flex-wrap: wrap; gap: .25rem .4rem; margin: .65rem 0 0; padding: 0; list-style: none; }
+.cue {
+  border: 1px solid var(--border);
+  border-radius: .25rem;
+  padding: .09rem .4rem;
+  color: var(--accent);
+  background: var(--surface);
+  font-size: .78rem;
+}
+.cue[aria-pressed="true"], .cue:hover { border-color: #779c91; background: var(--soft); }
+.bilingual {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-inline: clamp(1rem, 3vw, 2rem);
+  border-top: 1px solid var(--border);
+}
+.bilingual > div { min-width: 0; padding-block: .85rem; overflow-wrap: anywhere; }
+.bilingual > :first-child { padding-inline-end: 1.15rem; }
+.bilingual > :last-child { padding-inline-start: 1.15rem; border-inline-start: 1px solid var(--border); }
+.bilingual p { margin: 0; }
+.bilingual [lang="en"] { font: 1.06rem/1.61 Georgia, serif; }
+.bilingual.note { background: #f1f6f2; border-radius: 0 0 .4rem .4rem; }
+.references { padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--border); color: var(--muted); }
+.references h2 { margin: 0 0 .55rem; color: var(--ink); font: 700 1.25rem/1.4 var(--serif); }
+.references p { max-width: 76ch; margin: .5rem 0; }
+.references ul { margin: .75rem 0 0; padding-inline-start: 1.25rem; }
+.bilingual .note-label { display: block; margin-bottom: .2rem; color: var(--accent); font: 700 .78rem/1.5 var(--sans); }
+
+@media (max-width: 68rem) {
+  .layout { grid-template-columns: 1fr; }
+  .scene-index details { position: static; max-height: min(45vh, 24rem); }
+  .scene-index ol { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+}
+@media (max-width: 50rem) {
+  .masthead .wrap { grid-template-columns: 1fr; }
+  .controls { grid-template-columns: 1fr 1fr; }
+  .control:first-child { grid-column: 1 / -1; }
+  .reset { grid-column: 1 / -1; width: auto; justify-self: start; }
+}
+@media (max-width: 37rem) {
+  .masthead .wrap { gap: 1.15rem; padding-block: 1.75rem; }
+  h1 { font-size: clamp(1.65rem, 7.7vw, 2.1rem); }
+  .layout { padding-top: 1.25rem; }
+  .bilingual { grid-template-columns: 1fr; }
+  .bilingual > div:first-child { padding: .75rem 0 .35rem; }
+  .bilingual > div:last-child { padding: 0 0 .75rem; border-inline-start: 0; }
+  .bilingual [lang="en"] { color: #3a5154; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#catalog">跳至场景正文</a>
+<header class="masthead">
+  <div class="wrap">
+    <div>
+      <p class="game-title">《去月球》 <span lang="en">To the Moon</span></p>
+      <h1>约翰尼与瑞娃的感情线</h1>
+      <p class="subtitle" lang="en">Johnny &amp; River</p>
+    </div>
+    <div class="provenance">
+      <p>逐场中英转述与原作定位，从童年初遇到两座墓。按游戏揭示顺序阅读，或沿人物时间线重读。</p>
+      <p>本机 Steam macOS 版 · App 206440 · Build 23897596</p>
+      <p><span class="spoilers">含完整剧情剧透</span> · <a href="#sources">来源与定位</a></p>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <form class="controls" id="controls" role="search" aria-label="查找场景">
+    <label class="control">
+      <span class="control-label">搜索场景和叙述</span>
+      <input id="query" type="search" placeholder="灯塔、纸兔、lighthouse…" autocomplete="off">
+    </label>
+    <label class="control">
+      <span class="control-label">记忆层</span>
+      <select id="track"><option value="">全部记忆层</option></select>
+    </label>
+    <label class="control">
+      <span class="control-label">场景标签</span>
+      <select id="cue"><option value="">全部标签</option></select>
+    </label>
+    <button type="button" class="reset" id="reset" disabled>清除筛选</button>
+    <fieldset class="order-picker">
+      <legend>阅读顺序</legend>
+      <div class="order-options">
+        <label><input name="order" type="radio" value="reveal" checked><span>游戏揭示顺序</span></label>
+        <label><input name="order" type="radio" value="life"><span>人物时间线</span></label>
+      </div>
+    </fieldset>
+  </form>
+  <nav class="scene-index" id="scene-index" aria-label="场景目录">
+    <details id="index-details" open>
+      <summary>场景目录</summary>
+      <ol id="index"></ol>
+    </details>
+  </nav>
+  <main class="catalog" id="catalog" tabindex="-1">
+    <p class="status" id="status" role="status"></p>
+    <div class="empty" id="empty" hidden><p id="empty-message"></p></div>
+    <div class="scenes" id="scenes"></div>
+    <noscript>开启 JavaScript 后即可阅读场景和使用筛选。</noscript>
+  </main>
+</div>
+
+<footer class="wrap references" id="sources">
+  <h2>来源与定位</h2>
+  <p>主体取自本机 Steam macOS 版正篇的场景和事件。<code>Map036（E004）</code> 指原作数据中的第 36 张地图、第 4 个事件。地点描述可用于回到游戏复看。简中游戏保留 Johnny 和 River 等角色标签，页面采用「约翰尼」「瑞娃」等音译。</p>
+  <p>人物时间线先排原有经历，随后接临终调查、改写记忆和现实尾声。调查中的复访放在医生执行操作的位置。终场婚礼等蒙太奇片段归在发射场，游戏没有交代这些片段各自的具体日期。</p>
+  <ul>
+    <li>游戏设定和倒叙框架 · <a href="https://freebirdgames.com/games/to-the-moon/">Freebird Games 官方游戏页</a> · <a href="https://store.steampowered.com/app/206440/To_the_Moon/?l=schinese">Steam 简中发行页</a></li>
+    <li>游戏创作背景 · <a href="https://alternativemagazineonline.co.uk/2011/12/30/interview-in-conversation-with-kan-gao-freebird-games-to-the-moon/">高瞰访谈（Alternative Magazine Online，2011）</a></li>
+    <li>终场牵手的创作者解读 · <a href="https://www.pcgamer.com/a-journey-to-the-moon-and-back/">高瞰访谈（PC Gamer，2014）</a></li>
+  </ul>
+</footer>
+
+<template id="scene-template">
+  <article class="scene" tabindex="-1">
+    <header class="scene-heading">
+      <div class="scene-meta">
+        <p class="ordinal"></p>
+        <p class="act"></p>
+        <p class="track"></p>
+        <a class="scene-link">场景链接</a>
+      </div>
+      <h2 class="scene-title"></h2>
+      <p class="scene-en" lang="en"></p>
+      <p class="scene-location"></p>
+      <ul class="cues" aria-label="标签"></ul>
+    </header>
+    <div class="beats"></div>
+  </article>
+</template>
+<template id="bilingual-template">
+  <div class="bilingual">
+    <div lang="zh-CN"><p></p></div>
+    <div lang="en"><p></p></div>
+  </div>
+</template>
+
+<script id="study-data" type="application/json">
+[
+  {
+    "id": "cliff-house-now",
+    "act": "序章",
+    "track": "临终现实",
+    "reveal": 1,
+    "life": 23,
+    "zh": "悬崖上的家与墓碑",
+    "en": "The House on the Cliff and the Grave",
+    "loc": "临终卧室、地下室折纸房及灯塔巡查 · Map002/011/008/040/069/068",
+    "cues": [
+      "折纸兔",
+      "安雅",
+      "钢琴曲",
+      "鸭嘴兽"
+    ],
+    "beats": [
+      [
+        "伊娃和尼尔来到约翰尼临终的悬崖屋。瑞娃已经去世，墓就在附近。约翰尼的委托是去月球，但他无法交代愿望的来由。",
+        "Eva and Neil arrive at Johnny’s cliffside home as he is dying. River is already dead and buried nearby. Johnny’s request is to go to the Moon, though he cannot account for the wish."
+      ],
+      [
+        "医生跟随莉莉的孩子寻找进记忆所需的物件。地下室的旧房间堆着折纸兔，还有一只鸭嘴兽玩偶。若继续到灯塔，还能在塔顶拿到蓝黄兔。屋里先响起那支后来才会交代来历的钢琴曲。",
+        "The doctors follow Lily’s children to look for an object that can take them into memory. The old basement room holds folded rabbits and a stuffed platypus. Continuing to the lighthouse also reveals the blue-and-yellow rabbit in the tower. The piano theme is heard in the house before its origin is known."
+      ]
+    ],
+    "note": [
+      "最初出现的是婚姻留下的痕迹。玩家先见到物件，之后才认识留下它们的人。",
+      "The marriage is first encountered through its traces. The player sees the objects before meeting the people who left them."
+    ]
+  },
+  {
+    "id": "old-johnny",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 2,
+    "life": 22,
+    "zh": "不知缘由的登月愿望",
+    "en": "A Wish Without an Explanation",
+    "loc": "末段老年回忆、屋内及屋外悬崖 · Map022/021/023（E008）",
+    "cues": [
+      "月亮",
+      "记忆断层"
+    ],
+    "beats": [
+      [
+        "两位医生在较近的一段记忆里找到老年约翰尼。面对追问，他知道自己想去月球，却想不起理由。医生决定沿着物件继续往更早的生活走，约翰尼拿出蓝黄折纸兔作为向前一跳的线索。",
+        "The doctors find the elderly Johnny in a recent memory. Asked why he wants to go to the Moon, he is certain of the wish and unable to explain it. They start moving further back through objects from his life, beginning with the blue-and-yellow rabbit Johnny produces here."
+      ],
+      [
+        "回忆中的约翰尼可以交谈，各处物件也可以查看。医生后来才得到足以把愿望与瑞娃连起来的证据。",
+        "The Johnny inside the memory can respond, and the objects nearby can be inspected. The evidence tying the wish to River comes much later."
+      ]
+    ]
+  },
+  {
+    "id": "paper-room-memory",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 3,
+    "life": 21,
+    "zh": "独居屋里的钢琴与纸兔",
+    "en": "The Piano and the Paper Rabbit",
+    "loc": "老年回忆中的大厅、卧室与楼上 · Map012/019",
+    "cues": [
+      "折纸兔"
+    ],
+    "beats": [
+      [
+        "穿过比上一段更早的房屋记忆，医生看见约翰尼独自弹琴，屋里依然有双色兔。医生用楼上的雨伞继续往前，雨伞把他们带到雨中的墓地。",
+        "In an earlier memory of the house, the doctors see Johnny playing the piano alone, with the two-tone rabbit still in the house. The umbrella upstairs takes them back to the grave in the rain."
+      ]
+    ]
+  },
+  {
+    "id": "grave-and-light",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 4,
+    "life": 20,
+    "zh": "雨中的墓地与灯塔",
+    "en": "The Grave and the Lighthouse in the Rain",
+    "loc": "瑞娃墓地、灯塔内部与塔顶 · Map042（E013/E016/E023）/066/067",
+    "cues": [
+      "安雅",
+      "鸭嘴兽",
+      "折纸兔"
+    ],
+    "beats": [
+      [
+        "约翰尼独站在瑞娃墓前，提及安雅，也承认自己仍不能理解瑞娃。伊娃以路人的身份问起墓中人，约翰尼说出妻子的名字。墓碑附近还能找到旧鸭嘴兽玩偶。",
+        "Johnny stands alone at River’s grave, mentions Anya, and admits that he still cannot make sense of River’s choices. Eva approaches as a passerby and learns his wife’s name from him. An old stuffed platypus can be found by the grave."
+      ],
+      [
+        "医生继续查看灯塔，从这里往回进入瑞娃尚在人世的记忆。此前约翰尼口中的安雅与墓里的人是什么关系，仍要等之后交代。",
+        "The doctors search the lighthouse and use this stretch of memory to reach a point when River was still alive. The relationship between Anya and the woman at the grave remains open here."
+      ]
+    ]
+  },
+  {
+    "id": "river-bedside",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 5,
+    "life": 19,
+    "zh": "瑞娃病床前的两个愿望",
+    "en": "Two Requests at River’s Bedside",
+    "loc": "瑞娃病榻、夫妻旧居 · Map036（E004）/046/065",
+    "cues": [
+      "安雅",
+      "折纸兔",
+      "钢琴曲",
+      "房子"
+    ],
+    "beats": [
+      [
+        "钱只够应付昂贵的治疗和未完工的房子中的一项。约翰尼试着说两边都能负担，瑞娃已经算过账，要求他尊重她的决定。",
+        "The money will not cover both River’s treatment and the unfinished house. Johnny tries to assure her they can afford both. River has done the arithmetic and asks him to respect her decision."
+      ],
+      [
+        "瑞娃决定不签治疗文件，托约翰尼把房子建完，搬过去以后常去看望安雅。她把蓝黄折纸兔交给他，让他一层层描述。他辨认出兔形、纸和颜色，仍答不上她真正等待的那一层。",
+        "River decides against signing the treatment papers. She asks Johnny to finish the house and keep visiting Anya after he moves there. She gives him the blue-and-yellow rabbit and asks him to describe it in stages. He recognizes the animal, the paper, and the colors, and still misses what she is waiting for."
+      ],
+      [
+        "约翰尼转而请瑞娃听自己写的《For River》。她愿意听，还取笑了曲名。夫妻各自把心事放进了一件东西里，这次谈话没有把两个意思接起来。",
+        "Johnny changes course and offers to play a piece he wrote, “For River.” She wants to hear it and teases him about the title. Each has put something personal into an object, and the conversation leaves their meanings apart."
+      ],
+      [
+        "可选调查：伊娃若留在这段记忆，可回看约翰尼想把琴搬近房间的片段。尼古拉斯愿意出钱请人搬，替他分担一点能做的事。",
+        "Optional exploration: if Eva stays, an earlier moment shows Johnny trying to move the piano closer to River’s room. Nicolas offers to pay professional movers and help in a way he can."
+      ]
+    ],
+    "note": [
+      "这幕里看得到两人的关心，也看得到他们对「为对方好」的理解不同。",
+      "The scene makes room for mutual care and for their different ideas of what caring calls for."
+    ]
+  },
+  {
+    "id": "unfinished-house",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 6,
+    "life": 18,
+    "zh": "没有完工的房子",
+    "en": "The House Under Construction",
+    "loc": "悬崖工地、午餐与账单 · Map049（E007）",
+    "cues": [
+      "房子",
+      "安雅",
+      "旁证"
+    ],
+    "beats": [
+      [
+        "伊莎贝尔替尼古拉斯来给约翰尼送饭。他告诉她，自己准备把财务实情瞒下来，因为如果瑞娃必须在治疗和房子之间选，他不敢想她会选什么。",
+        "Isabelle brings Johnny lunch on Nicolas’s behalf. Johnny tells her he plans to hide the true state of their finances. He fears what River might choose if she has to decide between treatment and the house."
+      ],
+      [
+        "约翰尼说出他害怕一个人留下。伊莎贝尔听到的是他对失去瑞娃的恐惧，病榻上那句安慰的来由也由此变得清楚。",
+        "Johnny admits he fears being left alone. Isabelle hears his fear of losing River, putting his later reassurance at the bedside in context."
+      ]
+    ]
+  },
+  {
+    "id": "restaurant",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 7,
+    "life": 17,
+    "zh": "餐桌上说不清的折纸兔",
+    "en": "The Rabbits Johnny Cannot Explain",
+    "loc": "四人聚餐、两位男性留在桌边 · Map052（E006）",
+    "cues": [
+      "房子",
+      "折纸兔",
+      "旁证"
+    ],
+    "beats": [
+      [
+        "约翰尼、瑞娃、尼古拉斯和伊莎贝尔为悬崖新屋聚餐。尼古拉斯记得附近那座灯塔是两人的婚礼地点。约翰尼说他们跟那里还有更久的渊源。",
+        "Johnny, River, Nicolas, and Isabelle meet for dinner to celebrate the cliffside house. Nicolas remembers the lighthouse as their wedding venue. Johnny says their history with the place goes back further."
+      ],
+      [
+        "瑞娃和伊莎贝尔离席后，约翰尼告诉尼古拉斯，自从自己坦白当初接近她的原因，瑞娃就反复折兔子。他感到她在等他做什么，也隐约觉得自己欠她什么。尼古拉斯倾向于认为他想得太多。",
+        "After River and Isabelle step out, Johnny tells Nicolas that River has been folding rabbits repeatedly since he confessed why he first approached her. He senses she is waiting for something from him and that he owes her something. Nicolas suspects he is reading too much into it."
+      ]
+    ]
+  },
+  {
+    "id": "save-anya",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 8,
+    "life": 16,
+    "zh": "在安雅身边建一栋房子",
+    "en": "A House Beside Anya",
+    "loc": "废弃灯塔、沿崖下行 · Map050（E001）/016/017",
+    "cues": [
+      "安雅",
+      "房子"
+    ],
+    "beats": [
+      [
+        "两人回到这里，发现灯塔已经停用。瑞娃难过的是安雅被留下，约翰尼试着用灯塔失去用途来解释。瑞娃提出在这里建房，好让安雅有伴。",
+        "They return to find the lighthouse decommissioned. River is distressed that Anya has been left behind, while Johnny tries to explain the closure in practical terms. River proposes building a house there so Anya will have company."
+      ],
+      [
+        "跟在后面的医生这才把病榻上被当作「她」来谈论的安雅，与眼前的灯塔对上。",
+        "The doctors following them can finally identify Anya, spoken of as a “she” at the bedside, as the lighthouse in front of them."
+      ]
+    ]
+  },
+  {
+    "id": "first-origami",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 9,
+    "life": 15,
+    "zh": "短发与第一只纸兔",
+    "en": "Short Hair and the First Paper Rabbit",
+    "loc": "旧居卧室与折纸房 · Map059/057/061/060（E009）",
+    "cues": [
+      "折纸兔",
+      "婚后坦白"
+    ],
+    "beats": [
+      [
+        "约翰尼发现瑞娃一早剪了头发，还在折兔子。她让他描述留给他的黄色纸兔，听完颜色与外形后继续追问。他只看见一只普通的纸兔。",
+        "Johnny finds that River has cut her hair early that morning and is folding rabbits. She asks him to describe the yellow one she left him and presses beyond the color and shape. He sees an ordinary folded rabbit."
+      ]
+    ],
+    "note": [
+      "此处的问答与病榻上的蓝黄兔呼应。瑞娃正用与童年看星星时相似的方式请他再看一层。",
+      "The exchange anticipates the two-tone rabbit at her bedside. River is asking him to look one level deeper, in much the same way she asked him to look at the stars as a child."
+    ]
+  },
+  {
+    "id": "confession",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 10,
+    "life": 14,
+    "zh": "悬崖上的坦白与沙包",
+    "en": "A Confession and a Hacky Sack",
+    "loc": "悬崖草地、沙包互动 · Map018/031/047（E007）",
+    "cues": [
+      "婚后坦白",
+      "沙包",
+      "安雅"
+    ],
+    "beats": [
+      [
+      "约翰尼已经向瑞娃坦白自己当初为什么接近她，如今担心这伤了那次相遇的意义。瑞娃请他试试能不能把沙包扔到安雅那么远。约翰尼随后发现瑞娃已经靠近崖边，紧张地叫她离开。",
+      "Johnny has told River why he originally approached her and worries that he has damaged what their first meeting meant. She asks him to see whether he can throw the hacky sack as far as Anya. Johnny then notices River has moved close to the cliff edge and calls out for her to move away."
+      ],
+      [
+        "两人说的初遇并不指向同一件事。约翰尼想到的是学生时代的邀约，旧沙包则早在两人童年分开时就已出现。",
+        "The first meeting they have in mind is different. Johnny is thinking of his school-age invitation. The old hacky sack already belonged to the day they parted as children."
+      ]
+    ]
+  },
+  {
+    "id": "library",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 11,
+    "life": 13,
+    "zh": "图书馆里的婚姻旁证",
+    "en": "Isabelle’s Perspective in the Library",
+    "loc": "图书馆 · Map051（E010/E025/E040）",
+    "cues": [
+      "旁证",
+      "Animorphs"
+    ],
+    "beats": [
+      [
+        "约翰尼请伊莎贝尔帮他理解瑞娃。伊莎贝尔指出，共有同一种状况也不意味着能替另一个人说出心思。表达感情对瑞娃很难，约翰尼感受到的疏离还可以有另一种解释。",
+        "Johnny asks Isabelle to help him understand River. Isabelle points out that sharing a condition gives her no direct access to what River thinks. Showing affection takes effort for River, and the distance Johnny feels has another possible explanation."
+      ],
+      [
+        "伊莎贝尔说自己年轻时确诊得早，后来学会用观察和练习适应他人的期待，也为这种适应付出代价。她羡慕瑞娃能以自己的方式生活。",
+        "Isabelle was diagnosed young and learned through observation and practice to meet other people’s expectations. She describes the cost of that adaptation and envies River’s ability to live in her own way."
+      ],
+      [
+        "同一段记忆里，《Animorphs》让夫妻谈到童年读书、婚礼礼物以及长大以后还愿不愿意重读儿童读物。一本书把两人各自看待过去的态度放在一起。",
+        "In the same memory, Animorphs gets the pair talking about childhood reading, a wedding gift, and whether a grown-up might still want to reread a children’s book. A book brings their different attitudes to the past into view."
+      ]
+    ]
+  },
+  {
+    "id": "wedding",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 12,
+    "life": 11,
+    "zh": "灯塔婚礼与安雅得名",
+    "en": "A Lighthouse Wedding and a Name for Anya",
+    "loc": "婚宴、婚礼与塔顶 · Map070/015/048（E001）/045/053（E006）",
+    "cues": [
+      "安雅",
+      "乔伊",
+      "旁证"
+    ],
+    "beats": [
+      [
+        "两人回到崖边的灯塔，在这里结婚。游戏从婚宴往更早的片段跳，补上誓言与两人在灯塔里的相处。瑞娃给灯塔起名安雅，约翰尼接受了这个名字。",
+        "They return to the lighthouse on the cliff and get married there. The game moves from the reception into earlier moments around the vows and their time inside the tower. River names the lighthouse Anya, and Johnny accepts the name."
+      ],
+      [
+        "两人谈起结婚以后有什么不同，也在塔中共舞。婚宴上，母亲把约翰尼叫作乔伊，他用家里给他取的小名解释过去。",
+        "The couple talk about what feels different after getting married and dance inside the tower. At the reception, Johnny’s mother calls him Joey. He explains it as a family nickname."
+      ]
+    ]
+  },
+  {
+    "id": "roadside-rabbit",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 13,
+    "life": 12,
+    "zh": "婚礼当天路边的兔子",
+    "en": "The Rabbit on the Road",
+    "loc": "婚宴下坡到路边 · Map054（E019/E020）",
+    "cues": [
+      "折纸兔",
+      "气味"
+    ],
+    "beats": [
+      [
+        "婚礼当天，两人在路上见到被撞死的兔子。医生猜测它是否与瑞娃多年后开始折兔有关，也用这段记忆里的路杀继续跳转。",
+        "On their wedding day the couple find a rabbit killed on the road. The doctors wonder whether it relates to the rabbits River begins making years later, and use the roadkill to proceed through memory."
+      ]
+    ],
+    "note": [
+      "路边兔子、婚后坦白和童年星图分别给出了不同线索。短发场直接交代她开始折兔的那天，童年场才为兔形补上共同来历。",
+      "The roadside rabbit, the later confession, and the childhood star pattern supply separate clues. The haircut scene shows the folding beginning, and the childhood scene supplies the shape’s shared history."
+    ]
+  },
+  {
+    "id": "horse-ride",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 14,
+    "life": 10,
+    "zh": "马场里的第一次跟随",
+    "en": "Following River at the Riding Grounds",
+    "loc": "马场与骑马互动 · Map029（E030）",
+    "cues": [
+      "诊断与支持",
+      "气味"
+    ],
+    "beats": [
+      [
+        "约翰尼和瑞娃一起骑马。原本是来接受帮助的瑞娃，在马背上比约翰尼和随后模仿他们的医生自在，两人有很少见的一段轻松相处。",
+        "Johnny and River ride together. River, the one brought here to receive support, is more at ease on horseback than Johnny or the doctors who follow. The couple share a rare stretch of easy companionship."
+      ]
+    ]
+  },
+  {
+    "id": "diagnosis",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 15,
+    "life": 9,
+    "zh": "诊室里的支持方案",
+    "en": "Support at the Doctor’s Office",
+    "loc": "诊室与候诊区 · Map030（E005/E026）",
+    "cues": [
+      "诊断与支持",
+      "鸭嘴兽"
+    ],
+    "beats": [
+      [
+        "医生与夫妻讨论瑞娃的状况，建议约翰尼阅读资料以便理解她，也向两人介绍骑马辅助治疗。鸭嘴兽玩偶仍跟在瑞娃身边。",
+        "A doctor discusses River’s condition with the couple, recommends reading for Johnny to understand her better, and introduces equine therapy. River still carries the stuffed platypus."
+      ]
+    ],
+    "note": [
+      "这次就诊讨论的是日常支持。晚年病榻上的手术账单属于另一段记忆和另一项决定。",
+      "This appointment concerns support in everyday life. The later surgery bill belongs to a different memory and a separate decision."
+    ]
+  },
+  {
+    "id": "cinema",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 16,
+    "life": 8,
+    "zh": "同场电影，两种约会",
+    "en": "The Same Film, Two Ideas of a Date",
+    "loc": "电影院内外、重新进场 · Map026/027（E035）/064",
+    "cues": [
+      "校园邀约",
+      "沟通"
+    ],
+    "beats": [
+      [
+        "约翰尼以为瑞娃没来，瑞娃却比他先进场，还看见了他。约翰尼期待两人坐在一起。瑞娃理解的共同看电影，是同一时间在同一房间看同一部片。",
+        "Johnny thinks River failed to show up. She went in ahead of him and saw him there. Johnny expected them to sit together. For River, seeing the film together meant watching the same film in the same room at the same time."
+      ],
+      [
+        "误会说开后，两人可以再进场。对话把矛盾落在一个具体的小动作上：看到对方时要不要叫一声、坐到一起。",
+        "Once the misunderstanding is out in the open, they can go back inside. The difference turns on concrete choices: whether to call out when you spot the other person, and whether to sit together."
+      ]
+    ]
+  },
+  {
+    "id": "school-invitation",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 17,
+    "life": 7,
+    "zh": "约翰尼眼中的初识",
+    "en": "The First Meeting Johnny Remembers",
+    "loc": "学校走廊及食堂 · Map035（E005/E060）/034（E039）",
+    "cues": [
+      "校园邀约",
+      "鸭嘴兽",
+      "安雅"
+    ],
+    "beats": [
+      [
+      "尼古拉斯鼓励约翰尼去跟瑞娃说话。约翰尼在走廊找到看灯塔书的瑞娃，紧张地提出一起看电影。她问清楚日期和时间，听到星期六晚上八点后答应了。她身边有那只鸭嘴兽。",
+      "Nicolas encourages Johnny to approach River. In the hall he finds her reading about lighthouses and nervously invites her to a film. She asks for a date and time, then accepts when he specifies Saturday at eight. The stuffed platypus is beside her."
+      ],
+      [
+        "同一阶段，约翰尼向尼古拉斯承认自己渴望显得特别，注意到瑞娃似乎总和周围人不一样。这个动机后来成为他向妻子坦白的内容。",
+        "Around the same time, Johnny admits to Nicolas that he wants to feel exceptional and sees River as someone apart from the crowd. This is what he later confesses to his wife."
+      ]
+    ],
+    "note": [
+      "这场是约翰尼记得的关系起点。他的理由很明确，瑞娃答应他的理由要到童年场才有足够线索可读。",
+      "This is the relationship’s starting point as Johnny remembers it. His reason is stated here. River’s reason can only be read with the evidence from their childhood meeting."
+    ]
+  },
+  {
+    "id": "memory-gap",
+    "act": "第一幕",
+    "track": "原有回忆",
+    "reveal": 18,
+    "life": 6,
+    "zh": "记忆在童年家门口断开",
+    "en": "The Gap at the Childhood Home",
+    "loc": "童年住宅车道的失联转场、母亲叫错名字的回声 · Map041（E002）/058",
+    "cues": [
+      "记忆断层",
+      "乔伊"
+    ],
+    "beats": [
+      [
+        "往前跳转时，下一段童年记忆无法衔接。医生起初怀疑设备出了问题，手头最早可进入的生活还停在瑞娃与约翰尼相识的学生时代。",
+        "The next childhood memory fails to connect. The doctors initially suspect a machine error. The earliest accessible stretch of his life is still the school period when he remembers meeting River."
+      ],
+      [
+        "母亲叫他乔伊的痕迹在其他记忆也出现过，当时尚可被解释为小名。断层让这个解释悬而未决。",
+        "His mother has also called him Joey elsewhere, which could still pass for a nickname at this stage. The gap leaves that explanation unresolved."
+      ]
+    ]
+  },
+  {
+    "id": "first-transfer",
+    "act": "第二幕",
+    "track": "原有回忆",
+    "reveal": 19,
+    "life": 24,
+    "zh": "登月愿望第一次移植失败",
+    "en": "The First Transfer Fails",
+    "loc": "愿望转移通道、老年悬崖、重访影院 · Map110/112–117",
+    "cues": [
+      "月亮",
+      "记忆断层",
+      "校园邀约"
+    ],
+    "beats": [
+      [
+        "医生先把末年的愿望往能够访问的早年片段传。各个年龄的约翰尼靠共同的物件连接起来，可回到老年悬崖验证时，谈话和他的人生都走回了原来的轨道。",
+        "The doctors try transferring the late-life wish into the earliest reachable memories. Objects link the versions of Johnny at different ages, but at the cliff his conversation and the course of his life play out as before."
+      ],
+      [
+        "伊娃重访电影院，在约翰尼和瑞娃之间插入与登月有关的刺激。再返回悬崖时，结果仍然没有改变。影院在这里是医师复访的旧场景。",
+        "Eva revisits the cinema and introduces a Moon-related prompt around Johnny and River. The cliffside outcome stays the same. The cinema here is an old scene the doctors revisit."
+      ]
+    ]
+  },
+  {
+    "id": "influence-replays",
+    "act": "第二幕",
+    "track": "原有回忆",
+    "reveal": 20,
+    "life": 25,
+    "zh": "她在场时，别的理由都不够",
+    "en": "With River There, the Other Reasons Fall Short",
+    "loc": "体育馆推介、工地、诊室、马场、婚礼和卧室复现 · Map118–124/126",
+    "cues": [
+      "月亮",
+      "校园邀约",
+      "记忆断层",
+      "旁证"
+    ],
+    "beats": [
+      [
+        "尼尔在学校的体育馆向少年约翰尼推介登月。约翰尼没有被说动。两位医生又把类似提示塞进约翰尼和瑞娃生活中的多个节点，从诊室、马场与婚礼，到两人年长时的工地和病榻。",
+        "Neil pitches a Moon trip to teenage Johnny in the school gym. Johnny is unmoved. The doctors introduce similar prompts at several points in the couple’s life: the doctor’s office, the riding grounds, the wedding, the house under construction, and River’s sickroom."
+      ],
+      [
+        "这些尝试里浮现的共同阻力就是瑞娃：现有故事中，和她在一起已经更重要。医生只好暂停，查明为什么无法接触两人更早的人生。",
+        "The attempts expose a consistent obstacle. In the life Johnny already has, being with River takes priority. The doctors stop to find out why they cannot reach further back."
+      ]
+    ]
+  },
+  {
+    "id": "scent-and-rabbit",
+    "act": "第二幕",
+    "track": "临终现实",
+    "reveal": 21,
+    "life": 26,
+    "zh": "蓝黄兔与路杀的气味",
+    "en": "The Two-Tone Rabbit and the Scent of Roadkill",
+    "loc": "现实的厨房、露台、路边与临终卧室 · Map056（E024/E025）/001/008/002；接 Map041",
+    "cues": [
+      "折纸兔",
+      "气味",
+      "记忆断层"
+    ],
+    "beats": [
+      [
+        "回到现实后，尼尔从记录里发现，约翰尼童年用过会影响记忆提取的药。医生需要把一个在断层里也足够鲜明的感官线索带回机器。伊娃确认眼前的蓝黄兔是瑞娃最后留下的那只。",
+        "Back in the present, Neil finds a record of childhood medication that affects the retrieval of memories. The doctors need a sensory cue strong enough to exist on the other side of the gap. Eva identifies the two-tone rabbit as the last one River gave Johnny."
+      ],
+      [
+      "先前在记忆里遇到的路杀给了他们方向。伊娃到现实的路边收集被车撞死的松鼠的气味，再带回临终卧室。蓝黄兔和气味线索共同把调查引回断开的童年。",
+        "Roadkill encountered earlier in memory suggests a way through. Eva collects the scent of the squirrel hit on the road in the present and brings it back to the bedroom. The paper rabbit and the scent lead the search back to the childhood gap."
+      ]
+    ]
+  },
+  {
+    "id": "lily-optional",
+    "act": "第二幕",
+    "track": "临终现实",
+    "reveal": 22,
+    "life": 27,
+    "zh": "莉莉口中的晚年约翰尼",
+    "en": "Lily on Johnny’s Later Years",
+    "loc": "现实的书房与餐厅，可选询问莉莉 · Map003/001（E055）",
+    "cues": [
+      "房子",
+      "旁证"
+    ],
+    "beats": [
+      [
+        "可选对话里，莉莉讲到丧偶之后带着两个孩子来到这里。约翰尼雇用了她，后来越来越离不开帮忙，她和孩子也愿意在这里留下。",
+        "In an optional conversation Lily recalls coming here with her two children after her husband died. Johnny employed her and later needed more help. She and the children also wanted to stay."
+      ],
+      [
+        "莉莉觉得约翰尼内心一直想有个家庭。这是照护者对他晚年的理解，和他在工地上向伊莎贝尔承认怕独处的那一刻可以对读。",
+        "Lily thinks Johnny has always wanted a family. It is his caregiver’s reading of his later years, and sits alongside the fear of being alone that he admitted to Isabelle at the construction site."
+      ]
+    ]
+  },
+  {
+    "id": "joey-crash",
+    "act": "第三幕",
+    "track": "原有回忆",
+    "reveal": 23,
+    "life": 5,
+    "zh": "被断开的车祸记忆",
+    "en": "The Accident Behind the Gap",
+    "loc": "复访童年家、车道和车祸 · Map058/041/076（E002）/075（E012）",
+    "cues": [
+      "乔伊",
+      "气味",
+      "记忆断层"
+    ],
+    "beats": [
+      [
+        "感官线索让童年记忆重新显现。医生看见约翰尼的双胞胎兄弟乔伊被母亲倒车撞倒。之前卧室的上下铺和母亲口中的名字有了新的解释。",
+        "The sensory cue makes the childhood memory accessible. The doctors see Johnny’s twin brother Joey struck as their mother backs up the car. The bunk bed and the name their mother uses now have another explanation."
+      ],
+      [
+        "医生据此解释作品里药物的作用：这段记忆与其他经历的连结被切断，车祸前的事也难以重新提取。约翰尼未能认出瑞娃和他共同的过去。",
+        "The doctors explain the fictional drug’s role. Connections to those memories were disrupted, making even events before the accident hard to retrieve. Johnny could no longer recognize the past he shared with River."
+      ]
+    ]
+  },
+  {
+    "id": "twins-reading",
+    "act": "第三幕",
+    "track": "原有回忆",
+    "reveal": 24,
+    "life": 4,
+    "zh": "兄弟俩、书和小火车",
+    "en": "The Brothers, the Books, and the Toy Train",
+    "loc": "童年上下铺卧室 · Map055",
+    "cues": [
+      "乔伊",
+      "Animorphs",
+      "鸭嘴兽",
+      "旁证"
+    ],
+    "beats": [
+      [
+        "更早的卧室记忆里，乔伊给约翰尼讲《Animorphs》，说起自己长大当作家的愿望。两个孩子也为了之前在嘉年华拿到的奖品和母亲的偏爱拌嘴。",
+        "An earlier memory in the boys’ bedroom shows Joey telling Johnny about Animorphs and dreaming of becoming a writer. They also squabble over carnival prizes and whether their mother favors one of them."
+      ],
+      [
+        "乔伊拿到的玩具火车成了医生往前的线索。约翰尼说自己已经把奖品送了人，下段回忆才揭示那个人是谁。",
+        "Joey’s toy train points the doctors further back. Johnny says he gave away his own prize, and the next memory reveals who received it."
+      ]
+    ]
+  },
+  {
+    "id": "carnival-prize",
+    "act": "第三幕",
+    "track": "原有回忆",
+    "reveal": 25,
+    "life": 1,
+    "zh": "嘉年华赢来的鸭嘴兽",
+    "en": "The Platypus Won at the Carnival",
+    "loc": "嘉年华摊位、打地鼠、前往林间小路 · Map071/079/082/125/072",
+    "cues": [
+      "乔伊",
+      "鸭嘴兽",
+      "沙包"
+    ],
+    "beats": [
+      [
+        "乔伊先挑中约翰尼也想要的玩具火车。约翰尼最后赢了一只不太认得出是什么动物的玩偶。随后他离开游乐会的人群，走向能看见夜空的僻静处。",
+        "Joey claims the toy train Johnny also wanted. Johnny ends up with a stuffed animal he can barely identify. He leaves the festival crowd for a quiet spot with a view of the night sky."
+      ]
+    ]
+  },
+  {
+    "id": "under-the-stars",
+    "act": "第三幕",
+    "track": "原有回忆",
+    "reveal": 26,
+    "life": 2,
+    "zh": "童年初见：两人一起看夜空",
+    "en": "The First Meeting Under the Stars",
+    "loc": "嘉年华旁的林间山崖 · Map072/077（E001，童年对话）",
+    "cues": [
+      "月亮",
+      "安雅",
+      "折纸兔",
+      "沟通"
+    ],
+    "beats": [
+      [
+        "瑞娃来到约翰尼坐着的地方。两人聊名字和是否一定要显得特别，接着抬头找星图。瑞娃请约翰尼说出他看见了什么，再追问他还有什么可看见。两人把星星连成兔子，月亮补上了兔子的肚子。",
+        "River comes to the spot where Johnny is sitting. They talk about names and whether a person has to stand out, then look for patterns in the stars. River asks Johnny what he can see and keeps prompting him to look further. They find a rabbit whose belly is the Moon."
+      ],
+      [
+        "瑞娃说，在她眼里星星像一座座隔得太远、只能互相照亮的灯塔。有一天，她想和其中一座交朋友。这让婚后她为安雅做的事有了童年的来由。",
+        "River says the stars look like lighthouses stranded too far apart to speak, shining at one another across the distance. She wants to befriend one someday. That gives her later devotion to Anya a childhood history."
+      ]
+    ],
+    "note": [
+      "少年约翰尼希望与众不同的心思，在童年对谈里已经有迹可循。瑞娃看待相似与孤独的方式也在这场第一次说清。",
+      "Johnny’s teenage need to stand out has an earlier echo in this conversation. The scene also lets River explain, in her own terms, how she sees likeness and loneliness."
+    ]
+  },
+  {
+    "id": "moon-promise",
+    "act": "第三幕",
+    "track": "原有回忆",
+    "reveal": 27,
+    "life": 3,
+    "zh": "鸭嘴兽、沙包与来年的约定",
+    "en": "A Platypus, a Hacky Sack, and a Promise",
+    "loc": "林间山崖，同一场景的离别段 · Map077（E001 后段）",
+    "cues": [
+      "月亮",
+      "鸭嘴兽",
+      "沙包",
+      "折纸兔"
+    ],
+    "beats": [
+      [
+        "母亲催约翰尼回去。他把打地鼠赢来的鸭嘴兽留给瑞娃，也把原来装在袋里的沙包留给她。多年后这两样旧物都在两人的记忆里重新出现。",
+        "Johnny’s mother calls him back. He leaves River the stuffed platypus he won at whac-a-mole and the hacky sack he had in the bag. Both objects recur in memories of the couple years later."
+      ],
+      [
+        "两个孩子约好明年同一时间、同一地点再见。瑞娃担心他忘记或迷路，约翰尼把星图里兔子肚子所在的月亮定为备用碰头地点。这个约定终于把晚年的登月愿望和童年初见接起来。",
+        "They agree to meet the next year at the same time and place. River worries about him forgetting or getting lost. Johnny makes the Moon, where they saw the rabbit’s belly, their fallback meeting place. This ties the late-life wish to their first encounter."
+      ]
+    ],
+    "note": [
+      "瑞娃如何等待来年，游戏没有单独演出。她留下的物件和后来反复请约翰尼描述兔子，是玩家能回头查对的证据。",
+      "The game does not stage River waiting the following year. Her keepsakes and her repeated requests that Johnny describe the rabbit are the evidence the player can revisit."
+    ]
+  },
+  {
+    "id": "eva-moves-river",
+    "act": "第三幕",
+    "track": "原有回忆",
+    "reveal": 28,
+    "life": 28,
+    "zh": "医生对峙：完成愿望要动谁的记忆",
+    "en": "The Doctors Argue Over What to Change",
+    "loc": "返校的争执、记忆坍缩、伊娃说明改动 · Map034/032（E002）/062/080（E020）",
+    "cues": [
+      "月亮",
+      "乔伊",
+      "记忆改写"
+    ],
+    "beats": [
+      [
+        "明白月亮指向瑞娃之后，尼尔反对为了让约翰尼登月而把她从往事里抽走。伊娃则认为只有拉开两人早年的距离，约翰尼才可能发展出为登月持续努力的动机。",
+        "Once Neil understands that the Moon points back to River, he objects to taking her out of Johnny’s past to get him there. Eva believes that separating them early is what may give Johnny a motive to keep working toward the Moon."
+      ],
+      [
+        "伊娃重新安排瑞娃出现的位置，改写也使乔伊活下来。尼尔仍不接受可以拿一个重要的人去抵另一个。伊娃对会不会再见没有把握，她能做的是增加两条人生再次相交的机会。",
+        "Eva moves where River appears, and Joey survives in the rewrite. Neil still rejects the idea that one important person can compensate for another. Eva cannot know whether the pair will meet again. She can only improve the odds that their lives will cross."
+      ]
+    ]
+  },
+  {
+    "id": "rewritten-years",
+    "act": "第三幕",
+    "track": "改写记忆",
+    "reveal": 29,
+    "life": 29,
+    "zh": "另一条成长路线",
+    "en": "Growing Up Along Another Route",
+    "loc": "新人生蒙太奇：影院、马场、教室、灯塔、投稿和签售 · Map084/085/083/130/090/086/087/133/134/136/139/088/093/140",
+    "cues": [
+      "乔伊",
+      "月亮",
+      "记忆改写"
+    ],
+    "beats": [
+      [
+        "新记忆走过与旧回忆相似的地点。校园和电影院的关系没有照原样展开，乔伊和尼古拉斯进入了原来属于约翰尼与瑞娃的时段。",
+        "The new memories revisit familiar places. The encounters at school and at the cinema no longer unfold the same way. Joey and Nicolas appear in stretches once associated with Johnny and River."
+      ],
+      [
+        "乔伊继续朝作家走，约翰尼则把当宇航员变成明确的目标。蒙太奇一路带到他进入 NASA，这时瑞娃还没有在新人生里与他相认。",
+        "Joey pursues writing, while becoming an astronaut becomes an explicit goal for Johnny. The montage takes him to NASA before River has reentered his life there."
+      ]
+    ]
+  },
+  {
+    "id": "nasa-reunion",
+    "act": "第三幕",
+    "track": "改写记忆",
+    "reveal": 30,
+    "life": 30,
+    "zh": "NASA 休息室的重逢",
+    "en": "Meeting Again in the NASA Lounge",
+    "loc": "NASA 休息室、任务人员集结 · Map148（E007）/150/151",
+    "cues": [
+      "月亮",
+      "记忆改写",
+      "重逢"
+    ],
+    "beats": [
+      [
+        "在 NASA 休息室，约翰尼遇见同为宇航员、也将参加任务的瑞娃。他重新作自我介绍。玩家认识这两个人，新人生里的他们才刚开始认识彼此。",
+        "In a NASA lounge Johnny meets River, another astronaut assigned to the mission. He introduces himself anew. The player knows the two of them already, while they are just getting to know each other in this life."
+      ],
+      [
+        "伊娃解释，新世界还由系统依据资料和约翰尼的认知生成，瑞娃的个人信息来自约翰尼的记忆。她选择了一个给重逢留机会的安排，重逢本身仍有不确定性。",
+        "Eva explains that the system builds the new world from available information and Johnny’s beliefs. Its individual knowledge of River comes from Johnny. Eva made room for a reunion without being able to guarantee one."
+      ]
+    ]
+  },
+  {
+    "id": "piano-reprise",
+    "act": "第三幕",
+    "track": "改写记忆",
+    "reveal": 31,
+    "life": 31,
+    "zh": "同一旋律换了名字",
+    "en": "The Melody Has a New Name",
+    "loc": "NASA 钢琴休息室、发射前夜 · Map150（E004）/149（E016）",
+    "cues": [
+      "钢琴曲",
+      "月亮",
+      "重逢"
+    ],
+    "beats": [
+      [
+        "约翰尼弹奏自己写的曲子，瑞娃停下来听，也表示喜欢。这个版本里，旁人介绍曲名为《To the Moon》。旋律仍让人认出病床前的《For River》。",
+        "Johnny plays a piece he wrote. River stops to listen and says she likes it. In this life someone introduces the piece as “To the Moon.” Its melody recalls “For River” from her bedside."
+      ],
+      [
+        "发射前夜两人还在一起，工作伙伴提醒他们该休息。这段给了重逢后的相处一点日常时间，再把故事推到发射。",
+        "The two are together again on the eve of the launch, when a colleague reminds them to rest. The scene gives their reunion a little ordinary time before the launch."
+      ]
+    ]
+  },
+  {
+    "id": "launch-montage",
+    "act": "第三幕",
+    "track": "改写记忆",
+    "reveal": 32,
+    "life": 32,
+    "zh": "发射与重新走过的婚姻",
+    "en": "The Launch and a Marriage Shown Anew",
+    "loc": "发射台、控制室、飞行交叉剪辑 · Map089（E027/E051–053）/156/092/154/162/135/163",
+    "cues": [
+      "乔伊",
+      "安雅",
+      "房子",
+      "重逢"
+    ],
+    "beats": [
+      [
+        "约翰尼和瑞娃一同出发。乔伊、尼古拉斯、伊莎贝尔也出现在观看发射的人群里。乔伊的存在说明这已经是那条兄弟一起长大的时间线。",
+        "Johnny and River set out together. Joey, Nicolas, and Isabelle appear among the spectators. Joey’s presence places the launch in the life where the brothers grew up together."
+      ],
+      [
+        "飞行段交叉呈现新记忆里两人的婚礼、聚餐及悬崖住宅等画面。旧人生识别度最高的地点回来，细节则跟着新的生活经历改变。",
+        "The flight is intercut with images of the wedding, a meal, and the cliffside home in the new life. The most recognizable settings return with details altered by the life this pair has lived."
+      ]
+    ],
+    "note": [
+      "蒙太奇给出了这些片段，具体间隔与日期留白。页面按它们出现的位置归入终场。",
+      "The montage supplies these fragments and leaves their dates and intervals open. They are indexed here where the finale presents them."
+    ]
+  },
+  {
+    "id": "holding-hands",
+    "act": "第三幕",
+    "track": "改写记忆",
+    "reveal": 33,
+    "life": 33,
+    "zh": "舱窗前牵手",
+    "en": "Holding Hands at the Shuttle Window",
+    "loc": "太空中的飞船舱内 · Map127（E001，第 2 事件页）",
+    "cues": [
+      "月亮",
+      "重逢"
+    ],
+    "beats": [
+      [
+        "舱窗显示越来越近的月亮，两人伸手握住彼此。心跳声消退，画面切黑。游戏把约定的兑现落在两人终于并肩的这个动作上。",
+        "The Moon looms through the shuttle window, and the two reach for each other’s hands. The heartbeat fades and the scene cuts to black. The promise resolves in the gesture of being there together."
+      ]
+    ],
+    "note": [
+      "收束依靠画面、声音和动作。可见场面结束在航天舱里。",
+      "The closing beat is carried by image, sound, and gesture. The shuttle cabin is the last place we see them."
+    ]
+  },
+  {
+    "id": "two-graves",
+    "act": "尾声",
+    "track": "临终现实",
+    "reveal": 34,
+    "life": 34,
+    "zh": "现实里并排的两座墓",
+    "en": "Two Graves in the Present",
+    "loc": "现实中的悬崖墓地 · Map166（E001）",
+    "cues": [
+      "安雅",
+      "房子",
+      "重逢"
+    ],
+    "beats": [
+      [
+        "回到现实，约翰尼去世，和瑞娃的两座墓并列在悬崖上。约翰尼把房子留给了莉莉，她和孩子仍在那里生活。灯塔和房子仍属于他们度过的那一生。",
+        "In the present, Johnny has died. His grave stands alongside River’s on the cliff. Johnny leaves the house to Lily, who still lives there with her children. The lighthouse and house remain part of the life the couple actually lived."
+      ],
+      [
+        "登月和牵手是约翰尼离世前经历的新记忆。故事最后把新记忆的相聚和现实的两座墓放在一起。",
+        "The trip toward the Moon and the hand-holding belong to Johnny’s last experience of the rewritten memory. The ending places that reunion beside the two graves in the present."
+      ]
+    ]
+  }
+]
+</script>
+<script>
+"use strict";
+
+const byId = id => document.getElementById(id);
+const study = JSON.parse(byId("study-data").textContent);
+const controls = byId("controls");
+const query = byId("query");
+const track = byId("track");
+const cue = byId("cue");
+const reset = byId("reset");
+const indexDetails = byId("index-details");
+const sceneIndex = byId("index");
+const scenes = byId("scenes");
+const resultStatus = byId("status");
+const mobileIndex = matchMedia("(max-width: 68rem)");
+let order = "reveal";
+
+function normalize(value) {
+  return value.normalize("NFKC").toLowerCase().replace(/[’‘]/g, "'");
+}
+
+function addOptions(select, values) {
+  for (const value of new Set(values)) {
+    select.add(new Option(value, value));
+  }
+}
+
+function makeBilingual(text, note = false) {
+  const pair = byId("bilingual-template").content.firstElementChild.cloneNode(true);
+  const columns = [...pair.children];
+  pair.classList.toggle("note", note);
+  for (const [i, column] of columns.entries()) {
+    column.querySelector("p").textContent = text[i];
+    if (note) {
+      const label = document.createElement("strong");
+      label.className = "note-label";
+      label.textContent = i === 0 ? "研读观察" : "Reading note";
+      column.prepend(label);
+    }
+  }
+  return pair;
+}
+
+function createRecord(scene) {
+  const article = byId("scene-template").content.firstElementChild.cloneNode(true);
+  article.id = `scene-${scene.id}`;
+  article.querySelector(".act").textContent = scene.act;
+  article.querySelector(".track").textContent = scene.track;
+  const title = article.querySelector(".scene-title");
+  title.textContent = scene.zh;
+  title.id = `${article.id}-title`;
+  article.setAttribute("aria-labelledby", title.id);
+  article.querySelector(".scene-en").textContent = scene.en;
+  article.querySelector(".scene-location").textContent = `原作定位 · ${scene.loc}`;
+  const permalink = article.querySelector(".scene-link");
+  permalink.href = `#${article.id}`;
+  permalink.setAttribute("aria-label", `${scene.zh}的场景链接`);
+
+  const tags = article.querySelector(".cues");
+  const cueButtons = scene.cues.map(value => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cue";
+    button.textContent = value;
+    button.dataset.cue = value;
+    button.addEventListener("click", () => {
+      cue.value = cue.value === value ? "" : value;
+      render();
+    });
+    item.append(button);
+    tags.append(item);
+    return button;
+  });
+  tags.hidden = cueButtons.length === 0;
+
+  const beats = article.querySelector(".beats");
+  for (const beat of scene.beats) {
+    beats.append(makeBilingual(beat));
+  }
+  if (scene.note?.length) {
+    beats.append(makeBilingual(scene.note, true));
+  }
+
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  const number = document.createElement("span");
+  number.className = "index-number";
+  number.setAttribute("aria-hidden", "true");
+  link.href = permalink.hash;
+  link.append(number, scene.zh);
+  item.append(link);
+
+  const searchable = normalize([
+    scene.zh, scene.en, scene.loc, scene.act, scene.track, ...scene.cues,
+    ...scene.beats.flat(), ...(scene.note ?? []),
+  ].join(" "));
+  return { scene, article, item, link, number, cueButtons, searchable };
+}
+
+function queryWords() {
+  return normalize(query.value).trim().split(/\s+/).filter(Boolean);
+}
+
+function matches({ scene, searchable }, words = queryWords()) {
+  return (!track.value || scene.track === track.value) &&
+    (!cue.value || scene.cues.includes(cue.value)) &&
+    words.every(word => searchable.includes(word));
+}
+
+function updateCurrentLink() {
+  for (const { article, link } of records) {
+    if (location.hash === `#${article.id}`) {
+      link.setAttribute("aria-current", "location");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  }
+}
+
+function render() {
+  const words = queryWords();
+  let visible = 0;
+  for (const record of orders[order]) {
+    const { scene, article, item, number, cueButtons } = record;
+    const show = matches(record, words);
+    visible += Number(show);
+    article.hidden = !show;
+    item.hidden = !show;
+    number.textContent = scene[order];
+    article.querySelector(".ordinal").textContent = `第 ${scene[order]} 场`;
+    for (const button of cueButtons) {
+      button.setAttribute("aria-pressed", String(cue.value === button.dataset.cue));
+    }
+  }
+  reset.disabled = words.length === 0 && !track.value && !cue.value;
+  byId("scene-index").hidden = visible === 0;
+  byId("empty").hidden = visible !== 0;
+  byId("empty-message").textContent = study.length ? "没有匹配的场景。可以修改关键词或清除筛选后再试。" : "暂无场景资料。";
+  resultStatus.textContent = study.length ? `显示 ${visible} / ${study.length} 场` : "";
+  updateCurrentLink();
+}
+
+function arrange() {
+  scenes.append(...orders[order].map(record => record.article));
+  sceneIndex.append(...orders[order].map(record => record.item));
+  render();
+}
+
+function clearFilters() {
+  query.value = "";
+  track.value = "";
+  cue.value = "";
+}
+
+function followHash() {
+  const record = records.find(({ article }) => `#${article.id}` === location.hash);
+  if (!record) {
+    updateCurrentLink();
+    return;
+  }
+  if (record.article.hidden) {
+    clearFilters();
+    render();
+  }
+  updateCurrentLink();
+  record.article.scrollIntoView();
+}
+
+const records = study.map(createRecord);
+const orders = {
+  reveal: [...records].sort((a, b) => a.scene.reveal - b.scene.reveal),
+  life: [...records].sort((a, b) => a.scene.life - b.scene.life),
+};
+addOptions(track, orders.reveal.map(({ scene }) => scene.track));
+addOptions(cue, orders.reveal.flatMap(({ scene }) => scene.cues));
+
+controls.addEventListener("submit", event => event.preventDefault());
+query.addEventListener("input", render);
+track.addEventListener("change", render);
+cue.addEventListener("change", render);
+reset.addEventListener("click", () => {
+  clearFilters();
+  render();
+  query.focus();
+});
+controls.addEventListener("change", event => {
+  if (event.target.name === "order") {
+    order = event.target.value;
+    arrange();
+  }
+});
+sceneIndex.addEventListener("click", event => {
+  if (mobileIndex.matches && event.target.closest("a")) {
+    indexDetails.open = false;
+  }
+});
+mobileIndex.addEventListener("change", () => { indexDetails.open = !mobileIndex.matches; });
+window.addEventListener("hashchange", followHash);
+indexDetails.open = !mobileIndex.matches;
+arrange();
+if (location.hash) {
+  requestAnimationFrame(followHash);
+}
+</script>
+</body>
+</html>
