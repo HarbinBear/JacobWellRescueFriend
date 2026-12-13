@@ -7,7 +7,7 @@ import { getRopeContact } from '../logic/Rope';
 import { sampleWorkMotion } from './InteractionPose';
 import { activeWorld,world,circleCollision,groundAt } from '../world/continuous/Geometry';
 import { applyShoreWorkPose,getLaotangAttachments } from './LaotangShorePose';
-import { sampleLaotangPose,solveArm,ltPoint,ltLimb,ltBlend,ltClamp,ltMix,LTPoint } from './LaotangPose';
+import { sampleLaotangPose,solveArm,ltPoint,ltLimb,ltBlend,ltClamp,ltMix,ltMouth,LTPoint } from './LaotangPose';
 
 export interface LaotangRig {
     pose:any; x:number;y:number;angle:number;flip:number;scale:number;landBlend:number;time:number;
@@ -39,7 +39,8 @@ function basePlayerRig():LaotangRig {
     const approaching=state.interaction.task?.phase==='approach'||getRescueWorkPose()?.phase==='approach';
     const effort=approaching?Math.max(.32,driveEffort):driveEffort;
     const pose=sampleLaotangPose(time,effort,land,w?.walkPhase||0,ltClamp(Math.abs(player.vx)/3.3),!!w?.resting);
-    if(w?.resting){flip=-1;angle=.45;}
+    // 躺椅的靠背在左。只转动骨架，镜像会把胸口和脚尖翻进椅面。
+    if(w?.resting){flip=1;angle=.45-Math.PI;}
     const rig:any={pose,x:player.x-(w?.resting?28:0),y:player.y+(w?.resting?2:0),angle,flip,scale:.5,landBlend:land,time,work:null,tool:null,carry:null,resting:!!w?.resting};
     const c=Math.cos(angle),s=Math.sin(angle),scale=rig.scale;
     rig.toWorld=(p:LTPoint)=>({x:rig.x+(p.x*flip*c-p.y*s)*scale,y:rig.y+(p.x*flip*s+p.y*c)*scale});
@@ -126,7 +127,7 @@ export function getPlayerRig():LaotangRig {
     const regulator=player.regulatorAnim;
     if(!work&&regulator?.active) {
         const q=ltClamp(regulator.timer/regulator.duration),reach=Math.sin(q*Math.PI);
-        pose.regulator=ltBlend(ltPoint(pose.head.x+10,pose.head.y+7),ltPoint(pose.chest.x+18,pose.chest.y+28),reach);
+        pose.regulator=ltBlend(ltMouth(pose,land),ltPoint(pose.chest.x+18,pose.chest.y+28),reach);
         putHand('far',pose.regulator);pose.action='regulator';
     }
     const pickup=player.carryItemAnim;
@@ -170,8 +171,7 @@ export function getPlayerRig():LaotangRig {
     const lens=rig.toWorld(ltLimb(torchPoint,8,torchAngle)),direction=rig.toWorld(ltLimb(torchPoint,9,torchAngle));
     rig.torch={...lens,angle:Math.atan2(direction.y-lens.y,direction.x-lens.x)};
     // 头部在岸上局部转90°抬头；镜头、口部和装备出口与绘制共用变换。
-    const headTurn=pose.headTurn ?? land*Math.PI/2,mouthLocal=ltPoint(pose.head.x+Math.cos(headTurn)*10.5-Math.sin(headTurn)*7.5,pose.head.y+Math.sin(headTurn)*10.5+Math.cos(headTurn)*7.5);
-    rig.mouth=rig.toWorld(mouthLocal);rig.vent=rig.toWorld(rig.attachments.vent);
+    rig.mouth=rig.toWorld(ltMouth(pose,land));rig.vent=rig.toWorld(rig.attachments.vent);
     rig.hands={near:rig.toWorld(pose.nearHand),far:rig.toWorld(pose.farHand)};
     cachedRig=rig;cachedKey=key;cachedScope=w||m;cachedTask=task;
     return rig;

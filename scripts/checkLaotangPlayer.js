@@ -54,6 +54,10 @@ report.checks.push('180 water/shore/turn poses remain finite, full side profile,
 
 world.landBlend = 1; world.facing = 1; player.angle = -Math.PI / 2; player.vx = 0;
 const standing = sample();
+const head = standing.toWorld(standing.pose.head), hip = standing.toWorld(standing.pose.hip);
+assert(Math.abs(head.x - hip.x) < 1.5, 'Standing head stays aligned over the hips');
+assert(distance(standing.pose.nearAnkle, standing.pose.farAnkle) >= 17, 'Resting stance retains a half-stride between the two shoes');
+assert(standing.pose.nearHand.y > standing.pose.hip.y, 'Standing hand carries the lamp in front');
 for (const side of ['near', 'far']) {
     const ankle = standing.pose[side + 'Ankle'], angle = standing.pose[side + 'FootAngle'];
     const bottom = standing.toWorld(point(ankle.x - Math.sin(angle) * 6.5, ankle.y + Math.cos(angle) * 6.5));
@@ -62,6 +66,14 @@ for (const side of ['near', 'far']) {
     assert(Math.abs(toe.y - a.y) < .01, 'Standing shoes are level with the ground');
 }
 report.checks.push('Standing cloth shoes match the real 43-unit ground contact');
+world.resting = true;
+const resting = sample(), restingHip = resting.toWorld(resting.pose.hip);
+const restingHead = resting.toWorld(resting.pose.head);
+assert(restingHead.x < restingHip.x && restingHead.y < restingHip.y, 'Resting head lies on the backrest');
+assert(resting.toWorld(resting.pose.nearToe).y < resting.toWorld(resting.pose.nearAnkle).y,
+    'Resting feet face up and away from the seat');
+world.resting = false;
+report.checks.push('Upright stance, separated feet and a face-up resting pose');
 
 world.landBlend = 0;
 for (const heading of [-Math.PI, -2.4, -1.57, -.7, 0, .7, 1.57, 2.4, Math.PI]) for (const kind of ['tie', 'untie', 'cut', 'stun']) for (const progress of [0, .2, .45, .55, .595, .60, .61, .8, 1]) {

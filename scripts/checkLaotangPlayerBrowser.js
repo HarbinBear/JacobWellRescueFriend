@@ -32,7 +32,7 @@ async function run() {
         report.shots.push(name + '.png');
     }
     async function closeup(name) {
-        await evaluate(`(()=>{const g=DeepTapeGame,w=g.world.geometry.world();window.__laotangCamera={...g.state.camera,hidden:w.hidden};w.hidden=true;const center=__laotangModules('/src/render/LaotangPlayer').getPlayerRig().toWorld({x:-18,y:0});Object.assign(g.state.camera,{x:center.x,y:center.y,zoom:4,swayX:0,swayY:0});g.cave.draw()})()`);
+        await evaluate(`(()=>{const g=DeepTapeGame,w=g.world.geometry.world();window.__laotangCamera={...g.state.camera,hidden:w.hidden};w.hidden=true;const center=__laotangModules('/src/render/LaotangPlayer').getPlayerRig().toWorld({x:-18,y:0});Object.assign(g.state.camera,{x:center.x,y:center.y,zoom:w.headWet?3.1:4,swayX:0,swayY:0});g.cave.draw()})()`);
         await shot(name);
         await evaluate(`(()=>{const g=DeepTapeGame,w=g.world.geometry.world(),backup=window.__laotangCamera;w.hidden=backup.hidden;delete backup.hidden;Object.assign(g.state.camera,backup)})()`);
     }
@@ -174,7 +174,24 @@ async function run() {
         await wait(220); await shot('12-pickup-reach'); await wait(380); await shot('13-pickup-stow');
 
         await until('!DeepTapeGame.player.carryItemAnim.active');
-        report.oxygen = await evaluate(`(()=>{const g=DeepTapeGame,t=g.state.mazeRescue.oxygenTanks.find(t=>!t.consumed),oxygen=__laotangModules('/src/logic/OxygenTank');if(!t)return{missing:true};t.x=g.player.x+100;t.y=g.player.y;t.holdProgress=0;const distant=oxygen.startInstallTank(t.id);t.x=g.player.x+18;window.__laotangTankId=t.id;const started=oxygen.startInstallTank(t.id);return{id:t.id,distant,started,feedbackCleared:!g.state.interaction.feedback,initialProgress:t.holdProgress,startedAt:Date.now()}})()`);
+        // Start a fresh neutral hover and breathing cycle in the same open shaft.
+        // A full inhale lifts the swimmer slightly during the 1.2 s hold, so place
+        // the bottle just overhead. Physics and range cancellation remain active.
+        report.oxygen = await evaluate(`(()=>{
+            const g=DeepTapeGame,w=g.world.geometry.world();
+            __laotangModules('/src/logic/DriveMode').resetDriveInput();
+            Object.assign(g.player,{x:w.originX+25,y:w.surfaceY+240,vx:0,vy:0,angle:0,targetAngle:0});
+            g.input.targetAngle=0;g.camera.snapCameraToPlayer();
+            __laotangModules('/src/logic/BreathSystem').resetBreathSystem();
+            __laotangModules('/src/logic/BCDSystem').resetBCDSystem();
+            const t=g.state.mazeRescue.oxygenTanks.find(t=>!t.consumed),oxygen=__laotangModules('/src/logic/OxygenTank');
+            if(!t)return{missing:true};
+            t.x=g.player.x+100;t.y=g.player.y-18;t.holdProgress=0;
+            const distant=oxygen.startInstallTank(t.id);
+            t.x=g.player.x+16;window.__laotangTankId=t.id;
+            const started=oxygen.startInstallTank(t.id);
+            return{id:t.id,distant,started,feedbackCleared:!g.state.interaction.feedback,initialProgress:t.holdProgress,startedAt:Date.now()};
+        })()`);
         check(!report.oxygen.distant && report.oxygen.started && report.oxygen.initialProgress === 0, 'Oxygen installation requires real reach and starts with zero progress');
         check(report.oxygen.feedbackCleared, 'Successful oxygen installation clears the earlier out-of-reach feedback');
         await wait(400);
@@ -199,12 +216,12 @@ async function run() {
         await evaluate('DeepTapeGame.state.flashlightOn=false'); await wait(150); await shot('19-deep-cave-light-off');
         await evaluate('DeepTapeGame.state.flashlightOn=true');
 
-        await evaluate(`(()=>{const g=DeepTapeGame;g.world.runtime.quickReturnToShore();const w=g.world.geometry.world();g.player.x=w.originX+g.world.layout.rest.x-10;g.player.y=g.world.geometry.groundAt(g.player.x)-g.world.layout.footReach;w.grounded=true;w.landBlend=1;w.headWet=false;g.world.runtime.toggleRest();g.camera.snapCameraToPlayer()})()`);
+        await evaluate(`(()=>{const g=DeepTapeGame;g.world.runtime.quickReturnToShore();g.world.runtime.closeWorldPanel();const w=g.world.geometry.world();g.player.x=w.originX+g.world.layout.rest.x-10;g.player.y=g.world.geometry.groundAt(g.player.x)-g.world.layout.footReach;w.grounded=true;w.landBlend=1;w.headWet=false;g.world.runtime.toggleRest();g.camera.snapCameraToPlayer()})()`);
         check(await evaluate('DeepTapeGame.world.geometry.world().resting'), 'The real shore rest control enters the new chair pose');
         await wait(150); await shot('16-shore-rest'); await closeup('16b-rest-close');
         await recordingSave('__laotangFullRecording', 'real-game-actions');
         await evaluate(`(()=>{__laotangModules('/src/story/HomeScene').enterHomeScene();__laotangModules('/src/story/HomeActors').setMan(DeepTapeGame.cave.config.screenWidth,DeepTapeGame.cave.config.screenHeight,'desk',true)})()`);
-        await wait(1200); await shot('17-home-old-man');
+        await wait(1200); await shot('17-home-rescuer');
         report.errors = browser.errors;
         check(browser.errors.length === 0, 'No browser runtime exceptions');
         compactReport();
