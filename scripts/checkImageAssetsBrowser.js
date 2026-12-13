@@ -22,12 +22,12 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
         await until('DeepTapeGame.assets.images.getImageLoadStatus().loading===0');
         report.initial = await ev(`(()=>{const g=DeepTapeGame,im=g.assets.images;
             return{status:im.getImageLoadStatus(),world:g.world.render.worldGraphicsStats(),
-                home:['home_bg_night','home_girl_stand','home_girl_talk','home_girl_playful'].map(key=>{
+                title:['expedition-title'].map(key=>{
                     const image=im.getImage(key);return{key,width:image?.width,height:image?.height,source:image?.src};
                 })};})()`);
         assert.equal(report.initial.status.failed, 0);
-        assert.equal(report.initial.status.ready, 13, 'Four home images and nine shore images should decode');
-        assert(report.initial.home.every(image => image.width > 0 && image.height > 0 && /\/images\/home\//.test(image.source)));
+        assert.equal(report.initial.status.ready, 10, 'Title art and nine shore images should decode');
+        assert(report.initial.title.every(image => image.width > 0 && image.height > 0 && /\/images\/shore\/expedition.jpg/.test(image.source)));
         assert.equal(await ev('DeepTapeGame.world.render.assetsReady()'), true);
         await ev('DeepTapeGame.world.geometry.world().hidden=true;DeepTapeGame.input.move=0');
 
@@ -74,19 +74,19 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
         report.resumed = await ev(sample);
         await ev('DeepTapeGame.world.geometry.world().hidden=true');
         await ev('wx.createImage=__originalCreateImage;DeepTapeGame.menu()');
-        await until('DeepTapeGame.assets.images.getImageLoadStatus().total===4');
+        await until('DeepTapeGame.assets.images.getImageLoadStatus().total===1');
         report.menu = await ev('DeepTapeGame.assets.images.getImageLoadStatus()');
-        assert.deepEqual(report.menu, { ready: 4, loading: 0, failed: 0, total: 4 });
+        assert.deepEqual(report.menu, { ready: 1, loading: 0, failed: 0, total: 1 });
         await ev('DeepTapeGame.start()'); await until('DeepTapeGame.world.render.assetsReady()');
         report.reentered = await ev('DeepTapeGame.assets.images.getImageLoadStatus()');
-        assert.equal(report.reentered.ready, 13); assert.equal(report.reentered.failed, 0);
+        assert.equal(report.reentered.ready, 10); assert.equal(report.reentered.failed, 0);
         await browser.screenshot(path.join(OUT, 'world-reentered.png'));
 
         // These decoded images are also uploaded into the real legacy WebGL material.
         await ev("DeepTapeGame.review.chooseKarstVersion('E01',false);DeepTapeGame.world.geometry.world().hidden=true");
         await until('DeepTapeGame.cave.karst.karstSurfaceStats().ready');
         report.material = await ev('({images:DeepTapeGame.assets.images.getImageLoadStatus(),surface:DeepTapeGame.cave.karst.karstSurfaceStats()})');
-        assert.equal(report.material.images.ready, 15); assert.equal(report.material.images.failed, 0);
+        assert.equal(report.material.images.ready, 12); assert.equal(report.material.images.failed, 0);
         assert.equal(report.material.surface.failure, ''); assert(report.material.surface.draws > 0);
         await browser.screenshot(path.join(OUT, 'legacy-material.png'));
         report.errors = browser.errors; assert.equal(browser.errors.length, 0);

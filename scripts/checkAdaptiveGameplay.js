@@ -84,6 +84,38 @@ async function check() {
     const settle = () => new Promise(resolve => setImmediate(resolve));
     music.unlockAdaptiveMusic(); await settle();
     assert.equal(music.isAdaptiveMusicReady(), false, '菜单手势只解锁，不生成音轨');
+    const expedition = compile('audio/ExpeditionCues', { './AdaptiveScore': score, './AdaptiveMusic': music });
+    CONFIG.lifeDetector.music.enabled = false;
+    CONFIG.audio.sfxVolume = .65;
+    for (const name of ['sample', 'core', 'trade', 'upgrade', 'depart', 'complete', 'lost', 'supply']) {
+        const count = sources.length;
+        expedition.playExpeditionCue(name);
+        assert.equal(sources.length, count + 1, '不依赖救援音乐或目标入镜 ' + name);
+        const pcm = sources[count].buffer.data;
+        assert(pcm[0] === 0 && pcm[pcm.length - 1] === 0, '首尾回到零点 ' + name);
+        const peak = pcm.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+        const rms = Math.sqrt(pcm.reduce((sum, x) => sum + x * x, 0) / pcm.length);
+        assert(peak < .65 && rms > .03 && rms < .1, '短音动态范围 ' + name);
+    }
+    assert.equal(generatedTracks, 0, '合成音效不会触发乐谱生成');
+    assert.equal(parameters[parameters.length - 1].gain.value, .65);
+    assert.equal(sources.filter(s => !s.disconnected).length, 4, '同时最多播放四个短音');
+    expedition.playExpeditionCue('sample');
+    assert.equal(sources[sources.length - 1].buffer, sources[0].buffer, '重复拾取复用已生成的采样');
+    state.audio.muted = true; tick();
+    assert(sources.every(s => s.disconnected), '静音立即丢弃所有尾音');
+    expedition.playExpeditionCue('trade');
+    assert.equal(sources.length, 9);
+    state.audio.muted = false;
+    expedition.playExpeditionCue('complete');
+    lifecycle.hide();
+    expedition.playExpeditionCue('depart');
+    assert.equal(sources.length, 10);
+    assert(sources.every(s => s.disconnected), '后台终止播放且不排队补播');
+    lifecycle.show();
+    CONFIG.audio.sfxVolume = 1;
+    CONFIG.lifeDetector.music.enabled = true;
+    console.log('通过：八类潜水与营地音效、动态范围、复用、并发上限、静音/后台。');
     music.warmUpAdaptiveMusic(); await settle();
     assert(music.isAdaptiveMusicReady());
     assert.equal(music.getAdaptiveMusicPreparation().status, 'ready');

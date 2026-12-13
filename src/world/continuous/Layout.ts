@@ -125,7 +125,7 @@ export const layout = {
       "x": -1060,
       "width": 220,
       "label": "潜水装备铺",
-      "action": "查看装备陈列"
+      "action": "升级潜水装备"
     },
     {
       "id": "map",
@@ -133,7 +133,7 @@ export const layout = {
       "x": -748,
       "width": 106,
       "label": "调查地图",
-      "action": "查看章节地图"
+      "action": "查看探索地图"
     },
     {
       "id": "air",
@@ -148,8 +148,8 @@ export const layout = {
       "kind": "fish",
       "x": -1790,
       "width": 136,
-      "label": "鱼档预留",
-      "action": "资源转化尚未开放"
+      "label": "鱼档收购",
+      "action": "鱼档与加工台"
     }
   ],
   "rest": { "x": -1290, "width": 142 },

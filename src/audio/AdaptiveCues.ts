@@ -92,6 +92,7 @@ export function musicCueDuck(elapsed: number): number {
 export class AdaptiveCuePlayer {
     private voices: any[] = [];
     private gain: any;
+    private buffers = new Map<string, any>();
     constructor(private ctx: any) {
         this.gain = ctx.createGain();
         this.gain.gain.value = 0;
@@ -99,15 +100,27 @@ export class AdaptiveCuePlayer {
     }
     setVolume(value: number): void { this.gain.gain.value = Math.max(0, Math.min(1, value)); }
     play(cue: MusicCue, variant: VariantName): void {
-        const pcm = renderMusicCue(cue, variant);
-        const buffer = this.ctx.createBuffer(1, pcm.length, SCORE.sampleRate);
-        buffer.getChannelData(0).set(pcm);
+        this.playGenerated(() => renderMusicCue(cue, variant));
+    }
+    // 频繁短音可指定缓存名。乐曲事件随调性变化，仍然即用即弃。
+    playGenerated(render: () => Float32Array, key?: string): void {
+        let buffer = key && this.buffers.get(key);
+        if (!buffer) {
+            const pcm = render();
+            buffer = this.ctx.createBuffer(1, pcm.length, SCORE.sampleRate);
+            buffer.getChannelData(0).set(pcm);
+            if (key) this.buffers.set(key, buffer);
+        }
+        if (this.voices.length >= 4) {
+            const oldest = this.voices.shift();
+            try { oldest.stop(); oldest.disconnect(); } catch (_) { /* 已结束 */ }
+        }
         const source = this.ctx.createBufferSource();
         source.buffer = buffer;
         source.connect(this.gain);
-        this.voices.push(source);
         source.onended = () => { source.disconnect(); this.voices = this.voices.filter(s => s !== source); };
         source.start(this.ctx.currentTime + 0.01);
+        this.voices.push(source);
     }
     stop(): void {
         this.voices.forEach(source => { try { source.stop(); source.disconnect(); } catch (_) { /* 已结束 */ } });

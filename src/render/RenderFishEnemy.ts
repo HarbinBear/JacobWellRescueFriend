@@ -599,7 +599,8 @@ interface FishEdgeHint {
 
 /** Follow nearby fish just beyond the viewport, using border distance rather
  * than distance to its centre so the tall phone viewport behaves consistently. */
-export function getFishEdgeHints(width: number, height: number, cameraX: number, cameraY: number, zoom: number): FishEdgeHint[] {
+type HudBounds = { left: number; right: number; top: number; bottom: number };
+export function getFishEdgeHints(width: number, height: number, cameraX: number, cameraY: number, zoom: number, occupied?: HudBounds): FishEdgeHint[] {
     const range = 240;
     const candidates = state.fishEnemies.filter(fish => !fish.dead && fish.state !== 'dying').map(fish => {
         const sx = width / 2 + (fish.x - cameraX) * zoom;
@@ -618,6 +619,7 @@ export function getFishEdgeHints(width: number, height: number, cameraX: number,
         { left: 0, right: 67, top: Math.max(62, CONFIG.uiSafeTop || 0) - 22, bottom: Math.max(62, CONFIG.uiSafeTop || 0) + 275 },
         { left: bcd.cx - 35, right: width, top: bcd.inflateY - 32, bottom: bcd.deflateY + 32 },
     ];
+    if (occupied) blocks.push(occupied);
     for (const { fish, sx, sy, outside } of candidates) {
         if (fish.schoolId && schools.has(fish.schoolId)) continue;
         if (!isLineOfSight(player.x, player.y, fish.x, fish.y, Math.hypot(fish.x - player.x, fish.y - player.y) + 1)) continue;
@@ -689,10 +691,10 @@ function drawFishEdgeIcon(c: CanvasRenderingContext2D, fish: FishEnemy, radius: 
 }
 
 export function drawFishThreatDirection(ctx: CanvasRenderingContext2D,
-    width: number, height: number, cameraX: number, cameraY: number, zoom: number) {
+    width: number, height: number, cameraX: number, cameraY: number, zoom: number, occupied?: HudBounds) {
     if (state.screen !== 'mazeRescue' || state.mazeRescue?.phase !== 'play' ||
         state.fishBite?.active || state.wheel.open) return;
-    for (const hint of getFishEdgeHints(width, height, cameraX, cameraY, zoom)) {
+    for (const hint of getFishEdgeHints(width, height, cameraX, cameraY, zoom, occupied)) {
         const { fish, x, y, radius, alpha, angle } = hint;
         const color = fish.kind === 'curious' ? '#a6cdbb' : fish.kind === 'rammer' ? '#c5d8b5' : fish.kind === 'provoked' ? '#dda29b' : fish.kind === 'shoal' ? '#b9dbe0' : '#c7cbd2';
         ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha;

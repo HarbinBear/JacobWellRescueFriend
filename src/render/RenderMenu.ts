@@ -1,3 +1,4 @@
+import { titleButtons, drawExpeditionTitle } from './ExpeditionTitle';
 import { CONFIG } from '../core/config';
 import { state } from '../core/state';
 import { ctx, logicW, logicH } from './Canvas';
@@ -33,7 +34,7 @@ function rrect(c: any, x: number, y: number, w: number, h: number, r: number) {
 // 新游戏确认框由 state._menuConfirmNewGame 状态切换。
 // =====================================================================
 
-export type MenuButtonId = 'dive' | 'continue' | 'progress' | 'newGame' | 'settings' | 'rockTrial';
+export type MenuButtonId = 'guide' | 'dive' | 'continue' | 'progress' | 'newGame' | 'settings' | 'rockTrial';
 
 interface MenuButtonRect {
     id: MenuButtonId;
@@ -46,6 +47,7 @@ interface MenuButtonRect {
 
 // 给 input.ts 用的：返回当前所有按钮的命中矩形
 export function getMenuButtonRects(): MenuButtonRect[] {
+    if(CONFIG.continuousWorld)return titleButtons();
     const cw = logicW;
     const ch = logicH;
     const story2 = state.story2;
@@ -129,6 +131,11 @@ export function getNewGameConfirmRects() {
 // 渲染
 // =====================================================================
 export function drawMenu() {
+    if(CONFIG.continuousWorld){
+        drawExpeditionTitle();
+        if ((state as any)._menuConfirmNewGame) drawNewGameConfirm();
+        return;
+    }
     const time = Date.now() / 1000;
     drawBackground(time);
     drawTitle();
@@ -317,7 +324,7 @@ function drawNewGameConfirm() {
 
     ctx.fillStyle = 'rgba(180,200,220,0.85)';
     ctx.font = '12px Arial';
-    ctx.fillText(CONFIG.continuousWorld?'章节位置、鱼、绳和探索将重新开始。':'当前进度（夜晚 / 装备 / 物品）将全部清空。', r.panel.x + r.panel.w / 2, r.panel.y + 60);
+    ctx.fillText(CONFIG.continuousWorld?'将清空潜点进度、装备、仓库和当前洞穴。':'当前进度（夜晚 / 装备 / 物品）将全部清空。', r.panel.x + r.panel.w / 2, r.panel.y + 60);
     ctx.fillText('此操作不可撤销。', r.panel.x + r.panel.w / 2, r.panel.y + 78);
 
     drawSimpleBtn(r.confirm, '确认', 'rgba(180,80,80,0.8)', '#fff');

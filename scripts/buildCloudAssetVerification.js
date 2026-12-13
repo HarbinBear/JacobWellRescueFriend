@@ -31,4 +31,4 @@ const code = `(async () => {
 })();\n`;
 fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, code);
 new Function(code);
-console.log('在微信开发者工具控制台运行此文件内容（仅下载并校验20项资源）: ' + out);
+console.log('在微信开发者工具控制台运行此文件的内容，仅下载并校验 ' + manifest.assetCount + ' 项资源。脚本位于 ' + out);

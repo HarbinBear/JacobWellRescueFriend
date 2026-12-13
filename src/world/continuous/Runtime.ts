@@ -1,3 +1,7 @@
+import { playExpeditionCue, ExpeditionCue } from '../../audio/ExpeditionCues';
+import { Expedition, GEAR, Gear, RESERVE, SITES, bonus, complete, drain, isSand, spareOre, freshExpedition, gate, landCargo, stat, value } from './Expedition';
+import { collectable, nextCore, surveyTarget, survey } from './SurveyRoute';
+import { deliverCatch } from './FishTrade';
 import { getPlayerMouth } from '../../render/LaotangPlayer';
 import { updateWorldAssets, worldAssetsBlocked } from './WorldAssets';
 import { ensureFishIdentities } from './FishIdentity';
@@ -27,7 +31,6 @@ import { updateBCDSystem, computeBCDBuoyancyAccel, consumeBCDO2, releaseBCDContr
 import { updateDecompressionSystem, resetDecompressionSystem } from '../../logic/DecompressionSystem';
 import { updateRegulatorAnim } from '../../logic/CollisionImpact';
 import { updateCarryItemAnim } from '../../extraction';
-import { getActiveAirTanks } from '../../extraction/logic/Loadout';
 import { resetAdaptiveMusic } from '../../audio/AdaptiveMusic';
 import { saveWorldProgress, readWorldSnapshot, restoreWorld, clearWorldSnapshot, WorldSnapshot } from './WorldSave';
 import { activeWorld, attachWorldTerrain, world, bodyWet, groundAt, bankSupport, slopeAt, sweptMove, circleCollision, landAmount,
@@ -46,7 +49,7 @@ function settleInitialPoint(body:any,radius:number){
     if(!best)for(let rr=0;rr<m.mazeRows;rr++)for(let cc=0;cc<m.mazeCols;cc++)consider(rr,cc);
     if(best){body.x=best.x;body.y=best.y;if('vx' in body)body.vx=body.vy=0;}
 }
-export function enterContinuousWorld(originalBootstrap: () => void, seed?: number) {
+export function enterContinuousWorld(originalBootstrap: () => void, seed?: number, transfer?: Expedition) {
     freshSeed = seed === undefined ? null : seed >>> 0;
     pending = freshSeed === null ? readWorldSnapshot() : null; bootstrap = originalBootstrap; booting = true; navigationPausedAt = 0; assetPausedAt = 0;
     try {
@@ -54,8 +57,8 @@ export function enterContinuousWorld(originalBootstrap: () => void, seed?: numbe
         const m: any = state.mazeRescue;
         m.karstGeneration=pending?(pending.config.karstGeneration||'legacy'):CONFIG.karst.geometryMode;
         const w = attachWorldTerrain(m);
-        w.airTanks = getActiveAirTanks(); m.phase='play';m.briefingShown=true;m.startTime=Date.now();
-        m.caseNumber='林泉营地 · 连续章节';m.npcSecuredAt=0;
+        w.airTanks = ['airTankS']; m.phase='play';m.briefingShown=true;m.startTime=Date.now();
+        m.npcSecuredAt=0;
         for (const [dx,dy,kind] of [[-224,92,'curious'],[22,176,'curious'],[200,155,'shoal'],[246,227,'shoal']] as const) {
             const f: any = createFishEnemy(w.originX+dx,w.surfaceY+dy,w.originX+dx,w.surfaceY+dy,110,kind);
             f.vx=f.vy=0;state.fishEnemies.push(f);
@@ -66,9 +69,18 @@ export function enterContinuousWorld(originalBootstrap: () => void, seed?: numbe
         state.fishBump=createFishBumpState();resetInteractions();resetDriveInput();releaseBCDControls();resetBreathSystem();
         if (pending) restoreWorld(pending);
         else { player.x=w.originX+layout.spawn[0];player.y=groundAt(player.x)-layout.footReach;player.vx=player.vy=0;player.angle=player.targetAngle=-Math.PI/2; resetBCDSystem(); }
+        w.expedition = w.expedition || transfer || freshExpedition();
+        const p=w.expedition;
+        m.caseNumber=SITES[p.site].name;
+        m.maxDepthAllowed=90;
+        player.o2Max=stat(p,'tank');
+        player.o2=pending?Math.min(player.o2,player.o2Max):player.o2Max;
+        if (m.oxygenFeedback) m.oxygenFeedback.o2DisplayAnim=player.o2;
+        if(pending?.world.expedition)w.notice='';
+        else notice('向右走入水中，或点「下潜」直达井口',7);
         snapCameraToPlayer();state.camera.zoom=state.camera.targetZoom=1;
         state.screen='mazeRescue';lastFrame=0;accumulated=0;nextSave=w.elapsed+4;
-        if (!pending) saveWorldProgress();
+        if (!pending && !saveWorldProgress() && transfer) throw Error('新地图未能保存');
         if (!lifecycleBound) {
             lifecycleBound=true;
             if((wx as any).onHide)(wx as any).onHide(()=>{if(!activeWorld())return;advanceAssetPause();advanceNavigationPause();const w=world()!;if(!w.hidden)w.hiddenAt=Date.now();w.hidden=true;saveWorldProgress();resetDriveInput();releaseBCDControls();});
@@ -77,7 +89,7 @@ export function enterContinuousWorld(originalBootstrap: () => void, seed?: numbe
         }
     } finally { booting=false; pending=null; freshSeed=null; }
 }
-export function continueWithoutDiveReset() { if(activeWorld()&&!booting){notice('沿浅滩直接入水；本章节不会按次重置');return true;}return false; }
+export function continueWithoutDiveReset() { return activeWorld()&&!booting; }
 export function notice(text:string,seconds=4) {const w=world();if(w){w.notice=text;w.noticeUntil=w.elapsed+seconds;}}
 export function exitContinuousWorld() {
     advanceAssetPause();
@@ -88,7 +100,19 @@ export function exitContinuousWorld() {
 export function resumeContinuousWorld() {if(bootstrap)enterContinuousWorld(bootstrap);}
 export function restartTestChapter(){clearWorldSnapshot();resetDriveInput();releaseBCDControls();if(bootstrap)enterContinuousWorld(bootstrap);}
 export function toggleOverview() {const w:any=world();if(w)w.overview=!w.overview;}
-export function isWorldNavigationOpen() {const panel=world()?.panel;return activeWorld()&&(panel==='navigation'||panel==='confirm-next-world');}
+export function isWorldNavigationOpen() {const panel=world()?.panel;return activeWorld()&&(panel==='navigation'||panel==='confirm-next-world'||isCampPanel(panel));}
+export function isCampPanel(panel:string|null|undefined){
+    return panel==='workshop'||panel==='equipment'||panel==='sites'||panel==='travel';
+}
+export function atCamp() {
+    const w=world();
+    return !!(w&&w.grounded&&!w.headWet&&w.landBlend>.5&&player.y<=w.surfaceY);
+}
+export function openCamp(panel='workshop',report=''){
+    const w=world();if(!w||!atCamp()||!isCampPanel(panel))return;
+    openWorldNavigation();
+    w.panel=panel;w.report=report;w.selectedSite=w.expedition!.site;w.notice='';
+}
 export function openWorldNavigation() {
     const w=world();if(!activeWorld()||!w)return;
     if(!navigationPausedAt)navigationPausedAt=Date.now();w.panel='navigation';
@@ -112,12 +136,138 @@ export function closeWorldPanel() {
 }
 export function startNextContinuousWorld() {
     if(world()?.panel!=='confirm-next-world'||!bootstrap)return false;
-    const nextSeed=((state.mazeRescue as any).seed+0x9e3779b9)>>>0;
+    return changeCave(world()!.expedition!.site,((state.mazeRescue as any).seed+0x9e3779b9)>>>0);
+}
+
+function changeCave(site:number,seed:number) {
+    const w=world(),p=w?.expedition;
+    if(!w||!p||!bootstrap||!SITES[site]||gate(p,site))return false;
+    const previous=w.panel;
     closeWorldPanel();
-    if(!saveWorldProgress()){openWorldNavigation();notice('当前进度保存失败，暂未换地图。请稍后重试。',7);return false;}
-    // 先保留旧档；新地图建成后沿用原保存流程写入，并将上一张留作备份。
-    try {enterContinuousWorld(bootstrap,nextSeed);notice('已抵达新的泉井；从营地开始这张地图',6);return true;}
-    catch(error){console.error('[连续世界] 新地图生成失败，恢复上一张',error);enterContinuousWorld(bootstrap);notice('新地图未能生成，已恢复上一张地图',7);return false;}
+    if(!saveWorldProgress()){
+        if(previous==='travel')openCamp('sites','保存失败，仍留在当前潜点');
+        else openWorldNavigation();
+        return false;
+    }
+    // 换图保留已经上岸的物资。水下直接换图不能绕过上岸交货。
+    const transfer={...p,site,cargo:[],tubes:0,sample:false};
+    try {
+        enterContinuousWorld(bootstrap,seed,transfer);
+        notice(SITES[site].name+' · '+SITES[site].rule,6);
+    } catch(error) {
+        console.error('[连续世界] 换图失败，恢复上一张',error);
+        enterContinuousWorld(bootstrap);notice('换图失败，已恢复原潜点',7);return false;
+    }
+    playExpeditionCue('depart');return true;
+}
+export function selectSite(site:number) {
+    const w=world();if(!w||w.panel!=='sites'||!atCamp()||!SITES[site]||gate(w.expedition!,site))return;
+    if(site===w.expedition!.site){depart();return;}
+    w.selectedSite=site;w.panel='travel';
+}
+export function confirmSite(){
+    const w=world();if(!w||w.panel!=='travel'||!atCamp()||w.selectedSite===undefined)return false;
+    return changeCave(w.selectedSite,SITES[w.selectedSite].seed);
+}
+export function depart(){
+    const w=world();if(!w||!atCamp())return;
+    if(getPlayerRopeEnds().length||state.rope.active||state.mazeRescue?.npcRescued){
+        closeWorldPanel();notice('请先解开牵引、收绳，或沿浅滩步行入水');return;
+    }
+    closeWorldPanel();cancelInteractionInput();resetDriveInput(true);
+    Object.assign(player,{x:w.originX-167,y:w.surfaceY+45,vx:0,vy:0,angle:Math.PI/3,targetAngle:Math.PI/3,o2:player.o2Max});
+    input.targetAngle=player.angle;
+    Object.assign(w,{grounded:false,landBlend:0,wet:1,headWet:true,resting:false,pendingAction:null,stationId:null});
+    resetBCDSystem();resetBreathSystem();snapCameraToPlayer();
+    const p=w.expedition!;
+    notice(complete(p)?'复测 · 带蓝色样本游回岸  +'+bonus(p.site)+' 金':p.site?SITES[p.site].rule:'拖动游泳 · 靠近光点采集 · 回岸入库',4);
+    playExpeditionCue('depart');nextSave=w.elapsed+.25;
+}
+
+// 装备与钱包、货物及实体鱼保存在同一份快照中。写入失败就撤回本次交易。
+function transact(change:(p:Expedition)=>string,cue:ExpeditionCue) {
+    const w=world(),p=w?.expedition;if(!w||!p||!atCamp())return false;
+    const next={...p,gear:{...p.gear}};
+    const msg=change(next);if(!msg)return false;
+    const oldO2=player.o2,oldMax=player.o2Max;
+    w.expedition=next;
+    if(next.gear.tank!==p.gear.tank)player.o2=player.o2Max=stat(next,'tank');
+    if(!saveWorldProgress()){
+        w.expedition=p;player.o2=oldO2;player.o2Max=oldMax;
+        w.report='保存失败 · 未扣款，物资已退回';return false;
+    }
+    w.report=msg;playExpeditionCue(cue);return true;
+}
+export function tradeFish(id:string){
+    return deliverCatch(id,price=>transact(p=>{
+        p.coins+=price;p.fishSold++;return '鱼档收购  +'+price+' 金';
+    },'trade'));
+}
+export function sellOre(){
+    return transact(p=>{
+        const price=value(p);if(!price)return '';
+        p.coins+=price;p.ore=p.sand=0;return '矿物售出  +'+price+' 金';
+    },'trade');
+}
+export function craftReserve(){
+    return transact(p=>{
+        if(p.reserve>=2||p.ore<2)return '';
+        p.ore-=2;p.reserve++;return '备用气已装入 · 低于 20% 自动补气';
+    },'supply');
+}
+export function upgrade(k:Gear){
+    return transact(p=>{
+        const item=GEAR[k],price=item.cost[p.gear[k]];
+        if(price===undefined||p.coins<price)return '';
+        p.coins-=price;p.gear[k]++;return item.name+'已装好 · '+item.effect+'提升到 '+stat(p,k);
+    },'upgrade');
+}
+function unload(lost:boolean,quick:boolean){
+    const w=world()!,p=w.expedition;
+    if(!p||(!p.cargo.length&&!p.tubes&&!p.sample))return false;
+    const sample=p.sample;
+    const {ore,sand,tubes,reward}=landCargo(p,lost,quick);
+    if(lost){
+        notice('遇险丢失本趟收获 · 已入库的物资和装备保留',6);
+        playExpeditionCue('lost');
+    }else{
+        const report=sample?(quick?'已收矿 · 快返不计复测':'复测完成  +'+reward+' 金'):(tubes?'岩芯 +'+tubes+'   ':'')+(reward?'完成调查  +'+reward+' 金':'入库  荧石 +'+ore+'   金砂 +'+sand);
+        if(quick)openCamp('workshop',report);else notice(report,5);
+        playExpeditionCue(reward?'complete':'trade');
+    }
+    nextSave=w.elapsed+.1;
+    return true;
+}
+function updateExpedition(){
+    const w=world()!,p=w.expedition;if(!p)return;
+    if(atCamp()){unload(false,false);return;}
+    if(!w.headWet||player.o2<=0)return;
+    if(p.reserve>0&&player.o2<=player.o2Max*.2){
+        p.reserve--;player.o2=Math.min(player.o2Max,player.o2+RESERVE);
+        notice('备用气启动  +'+RESERVE,3);playExpeditionCue('supply');nextSave=w.elapsed+.1;
+    }
+    const core=surveyTarget(w);
+    if(core&&collectable(w,core)){
+        if(complete(p)){
+            p.sample=true;
+            notice(p.site===3?'样本已装好 · 点按 ↑ 调浮力，沿蓝色箭头游回':'蓝色样本已装好 · 跟随指引游回浅滩',5);
+        }else{
+            p.tubes++;
+            notice(nextCore(w)?'岩芯已封存 · 可回岸或继续下潜':'岩芯收齐 · 点「回岸」交付',4);
+        }
+        nextSave=w.elapsed+.1;
+        playExpeditionCue('core');return;
+    }
+    const full=p.cargo.length>=stat(p,'bag');
+    if(full&&!spareOre(p))return;
+    const ore=survey(w).deposits.find(d=>collectable(w,d));
+    if(ore){
+        if(full)p.cargo.splice(p.cargo.findIndex(id=>!isSand(id)),1);
+        p.cargo.push(ore.id);nextSave=w.elapsed+.3;
+        if(!/岩芯|样本|备用气/.test(w.notice)||w.elapsed>=w.noticeUntil)
+            notice(full?'金砂替换 1 颗荧石':(ore.kind==='ore'?'荧石':'金砂')+' +1'+(p.cargo.length===stat(p,'bag')?' · 矿袋已满，岩芯可另装':''),1.7);
+        playExpeditionCue('sample');
+    }
 }
 
 export function returnToShoreAfterDeath() {returnToShore('death');}
@@ -138,7 +288,8 @@ function returnToShore(reason:'death'|'quick') {
     resetBCDSystem();
     state.fx.shake=0;state.fx.redOverlay=0;
     w.journal.push({time:w.elapsed,text:reason==='death'?'水下遇险，返回岸上休息区；已探索的洞穴与固定绳网保留':'快速回到岸上休息区；已探索的洞穴与固定绳网保留'});
-    notice('已回到岸上休息区。洞穴进度与固定绳网保留；鱼和被救者留在原处，腰扣牵引已解除。',7);
+    if(w.journal.length>32)w.journal.splice(0,w.journal.length-32);
+    if(!unload(reason==='death',reason==='quick'))notice(reason==='death'?'水下遇险 · 已回岸补气':'已回岸补气 · 牵引已解除，固定网保留');
     snapCameraToPlayer();state.camera.zoom=state.camera.targetZoom=1;saveWorldProgress();nextSave=w.elapsed+4;
 }
 export function toggleRest() {
@@ -282,6 +433,7 @@ export function tickWorld() {
         updateBreathSystem();let breathO2=consumeBreathO2();
         if(depthMeters(player.y)>m.maxDepthAllowed)breathO2*=1.5;
         o2+=breathO2;
+        if(w.expedition)o2+=drain(w.expedition,depthMeters(player.y),w.elapsed,input.move>0||state.manualDrive.hasInput)/60;
     } else advanceBreathBubbles();
     if(!CONFIG.infiniteO2&&o2>0){const old=player.o2;player.o2=Math.max(0,old-o2);if(o2>.1)triggerO2LossFlash(old,player.o2);}
     if(CONFIG.infiniteO2)player.o2=player.o2Max;
@@ -290,11 +442,13 @@ export function tickWorld() {
     // liquidation. A casualty remains a physical body until the camp receives it.
     if(m.phase==='failed'||player.o2<=0&&w.headWet){m.phase='play';returnToShoreAfterDeath();}
     else if(m.phase!=='play'){m.phase='play';notice('章节世界仍然开放',4);}
+    updateExpedition();
     const ground=groundAt(player.x);if(w.landBlend>.5&&Number.isFinite(ground)&&player.y>ground-layout.footReach+12)bankSupport(player,layout.footReach,true);
     m.maxDepthReached=Math.max(m.maxDepthReached||0,Math.max(0,player.y-w.surfaceY));
     const ts=m.mazeTileSize,r=Math.floor(player.y/ts),c=Math.floor(player.x/ts);
     for(let y=r-3;y<=r+3;y++)for(let x=c-3;x<=c+3;x++)if(m.mazeExplored[y]&&x>=0&&x<m.mazeCols&&Math.hypot(y-r,x-c)<=3)m.mazeExplored[y][x]=true;
     if(!m.playerPath.length||Math.hypot(player.x-m.playerPath[m.playerPath.length-1].x,player.y-m.playerPath[m.playerPath.length-1].y)>22)m.playerPath.push({x:player.x,y:player.y});
+    if(m.playerPath.length>2400)m.playerPath.splice(0,400);
     w.stationId=null;let near=Infinity;
     if(!w.headWet&&w.landBlend>.5&&Math.abs(player.x-w.originX-layout.rest.x)<105){w.stationId='rest';near=Math.abs(player.x-w.originX-layout.rest.x);}
     if(!w.headWet&&w.landBlend>.5)for(const station of layout.stations){const p=stationPosition(station),d=Math.abs(player.x-p.x);if(d<station.width*.55+46&&d<near){w.stationId=station.id;near=d;}}
@@ -316,9 +470,14 @@ export function updateContinuousWorld() {
     }
     if(assetPausedAt){advanceAssetPause();assetPausedAt=0;}
     if(isWorldNavigationOpen()){advanceNavigationPause();return;}
+    if((state as any).extraction?.bagPageOpen){
+        if(!navigationPausedAt)navigationPausedAt=Date.now();
+        advanceNavigationPause();lastFrame=0;accumulated=0;return;
+    }
+    if(navigationPausedAt){advanceNavigationPause();navigationPausedAt=0;}
     const now=typeof performance!=='undefined'?performance.now():Date.now();
     if(!lastFrame){lastFrame=now;return;}accumulated+=Math.min(.10,(now-lastFrame)/1000);lastFrame=now;
-    let steps=0;while(accumulated>=1/60&&steps++<6){tickWorld();accumulated-=1/60;}
+    let steps=0;while(accumulated>=1/60&&steps++<6&&!isWorldNavigationOpen()){accumulated-=1/60;tickWorld();}
 }
 export function useNearestStation() {
     const w=world(),m:any=state.mazeRescue;if(!w||!w.stationId)return;
@@ -326,15 +485,15 @@ export function useNearestStation() {
     switch(w.stationId){
         case 'rest':toggleRest();break;
         case 'map':w.panel='map';break;
-        case 'shop':w.panel='shop';break;
-        case 'fish':w.panel='fish';break;
+        case 'shop':openCamp('equipment');break;
+        case 'fish':openCamp('workshop');break;
         case 'air':w.pendingAction='air';w.actionTime=0;notice('软管已接到气瓶；离开充气架会中断补给',3);break;
         case 'medical':{
             const s=layout.stations.find(s=>s.id==='medical')!,p=stationPosition(s);
             if(w.chapterStatus==='rescued'){w.panel='medical';break;}
             if(m.npcRescued&&state.npc.active&&state.npc.y<w.surfaceY-15&&Math.abs(state.npc.x-p.x)<190){
                 w.chapterStatus='rescued';state.npc.active=false;m.finishTime=Date.now();
-                w.journal.push({time:w.elapsed,text:'救援对象已移交医疗营地；本洞章节完成，但世界继续开放'});
+                w.journal.push({time:w.elapsed,text:'已完成本洞的支线救援'});
                 notice('救援对象已由营地接收；可以留在这里继续探索',7);w.panel='medical';saveWorldProgress();
             } else {notice('把被救者实际带到这顶帐篷旁，才能完成移交',5);w.panel='medical';}
             break;

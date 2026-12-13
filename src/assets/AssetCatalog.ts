@@ -116,6 +116,13 @@ export const ASSET_CATALOG: Record<string, AssetCatalogEntry> = {
     "bytes": 14922,
     "kind": "image"
   },
+  "images/shore/expedition.jpg": {
+    "fileID": "cloud://cloud1-d8gh6fpnh6d0928e8.636c-cloud1-d8gh6fpnh6d0928e8-1424920608/assets/v1/eba564e5d71ebda9210608cf49e5fc545d3da024e9980b77b3b91b3d60057af5.jpg",
+    "sha256": "eba564e5d71ebda9210608cf49e5fc545d3da024e9980b77b3b91b3d60057af5",
+    "md5": "ebb6f05aae8b6c343078551129a2e6da",
+    "bytes": 382507,
+    "kind": "image"
+  },
   "images/shore/fish.png": {
     "fileID": "cloud://cloud1-d8gh6fpnh6d0928e8.636c-cloud1-d8gh6fpnh6d0928e8-1424920608/assets/v1/4b21f2fe633b0ebe6255534da58cf608df670c7bccc9aac99340d8cc015e0a5b.png",
     "sha256": "4b21f2fe633b0ebe6255534da58cf608df670c7bccc9aac99340d8cc015e0a5b",

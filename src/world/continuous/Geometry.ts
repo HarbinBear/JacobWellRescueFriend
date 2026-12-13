@@ -1,3 +1,4 @@
+import type { Expedition } from './Expedition';
 import { layout as layoutData } from './Layout';
 
 import { state } from '../../core/state';
@@ -9,6 +10,7 @@ export const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v)
 export const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export type WorldStation = typeof layout.stations[number];
 export interface ShoreWorld {
+    expedition?: Expedition; report?: string; selectedSite?: number;
     layoutVersion: number; originX: number; surfaceY: number; seamY: number;
     left: RockPoint[]; right: RockPoint[]; banks: RockWall[]; boundaries: RockWall[]; resting: boolean;
     wet: number; headWet: boolean; grounded: boolean; landBlend: number; walkPhase: number; facing: number;

@@ -72,7 +72,7 @@ try{
   const bcd=compile('render/RenderBCD',{'../core/UILayout':{getUILayout:()=>({})},'../world/continuous/Geometry':{activeWorld:()=>false,world:()=>null},'../core/config':{CONFIG:{screenWidth:375,screenHeight:667,bcd:{enabled:true,uiVisible:true}}},'../core/state':{state},'./Canvas':{ctx:context},'./TapeDeckVisual':{cutPanel(){},TAPE:{}},'../logic/BCDSystem':{getBCDRuntime:()=>({ascentWarn:1,descentWarn:1}),getBCDGaugeInfo:()=>({})}});
   context.createLinearGradient=()=>({addColorStop(){}});strings.length=0;bcd.drawBCDWarnOverlay(1);
   assert.equal(strings.length,0,'BCD ascent/descent warnings retain color without instruction text');
-  const menu=compile('render/RenderMenu',{'../core/config':{CONFIG:{}},'../core/state':{state:{story2:{nightIndex:0,knownNights:[]}}},'./Canvas':{ctx:context,logicW:375,logicH:667}});
+  const menu=compile('render/RenderMenu',{'./ExpeditionTitle':{},'../core/config':{CONFIG:{}},'../core/state':{state:{story2:{nightIndex:0,knownNights:[]}}},'./Canvas':{ctx:context,logicW:375,logicH:667}});
   const buttons=menu.getMenuButtonRects();assert.equal(buttons[0].id,'dive');assert.equal(buttons[0].primary,true);
   assert(buttons.every(b=>b.y>0&&b.y+b.h<645));
   console.log('通过：加载/失败/锁定均30帧入水、旧阶段无门禁、入水无音乐和曲名、真实进度提示、入场无世界更新/氧耗、八拍舞步、曲名退场、角色短句退场、绑绳松手/越界取消与完成反馈退场、BCD文案移除、主界面直达布局。');

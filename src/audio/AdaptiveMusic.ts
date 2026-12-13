@@ -11,6 +11,7 @@ let preparing = false, failed = false, hidden = false, lifecycleBound = false;
 let selected = 0;
 let loadedVariant: VariantName | null = null;
 let cues: AdaptiveCuePlayer | null = null;
+let effects: AdaptiveCuePlayer | null = null;
 let observedMaze: any = null, previousPhase = '', previousRescued = false;
 let retiring: AdaptiveMusicEngine[] = [];
 let cueStartedAt = -Infinity;
@@ -34,6 +35,20 @@ function playCue(cue: MusicCue): void {
     cueStartedAt = ctx.currentTime;
 }
 
+// 复用同一个手势解锁的上下文。玩法音效独立于救援音乐，切后台或静音时丢弃尾音。
+export function playSynthEffect(key: string, render: () => Float32Array): void {
+    if (hidden || state.audio.muted || CONFIG.audio.sfxVolume <= 0) return;
+    if (!ctx || ctx.state === 'suspended') unlockAdaptiveMusic();
+    if (!ctx || (ctx.state && ctx.state !== 'running')) return;
+    try {
+        if (!effects) effects = new AdaptiveCuePlayer(ctx);
+        effects.setVolume(CONFIG.audio.sfxVolume);
+        effects.playGenerated(render, key);
+    } catch (err) {
+        console.warn('[Audio] 合成音效不可用', key, err);
+    }
+}
+
 export function isAdaptiveMusicReady(): boolean { return !!engine && !failed; }
 export function getAdaptiveMusicClock(): MusicClock | null { return engine ? engine.getClock() : null; }
 export function getAdaptiveMusicPreparation(): { status: 'ready' | 'loading' | 'locked' | 'error'; progress: number } {
@@ -44,14 +59,14 @@ export function getAdaptiveMusicPreparation(): { status: 'ready' | 'loading' | '
     return { status: ready ? unlocked && !hidden ? 'ready' : 'locked' : 'loading', progress: ready ? 1 : preparationProgress };
 }
 export function retryAdaptiveMusic(): void {
-    if (ctx && ctx.state === 'closed') { ctx = null; engine = null; cues = null; loadedVariant = null; }
+    if (ctx && ctx.state === 'closed') { ctx = null; engine = null; cues = effects = null; loadedVariant = null; }
     failed = false;
     warmUpAdaptiveMusic();
 }
 
 // 用户手势只解锁音频；菜单、移动和工具输入不会重复触发乐谱生成。
 export function unlockAdaptiveMusic(): void {
-    if (!CONFIG.lifeDetector.enabled || !CONFIG.lifeDetector.music.enabled || failed) return;
+    if (failed) return;
     try {
         const wxAny = typeof wx !== 'undefined' ? wx as any : null;
         if (!ctx) {
@@ -66,12 +81,12 @@ export function unlockAdaptiveMusic(): void {
         }
         if (!lifecycleBound && wxAny && wxAny.onHide) {
             lifecycleBound = true;
-            wxAny.onHide(() => { hidden = true; if (engine) engine.stop(true); if (cues) cues.stop(); retiring.forEach(e => e.dispose()); retiring = []; });
+            wxAny.onHide(() => { hidden = true; if (engine) engine.stop(true); if (cues) cues.stop(); if (effects) effects.stop(); retiring.forEach(e => e.dispose()); retiring = []; });
             wxAny.onShow(() => { hidden = false; if (state.screen === 'mazeRescue') unlockAdaptiveMusic(); });
         }
     } catch (err) {
         failed = true;
-        ctx = null; cues = null;
+        ctx = null; cues = effects = null;
         console.warn('[AdaptiveMusic] 不可用，继续无音乐游玩:', err);
     }
 }
@@ -91,7 +106,7 @@ export function warmUpAdaptiveMusic(): void {
             const result = ctx.close();
             if (result && result.catch) result.catch(() => { /* 已关闭 */ });
         }
-        ctx = null; cues = null; loadedVariant = null;
+        ctx = null; cues = effects = null; loadedVariant = null;
         console.warn('[AdaptiveMusic] 准备失败，继续无音乐游玩:', err);
     }).then(() => { preparing = false; });
 }
@@ -134,6 +149,7 @@ export function updateAdaptiveMusic(detector: { active: boolean; currentIntensit
             cues.setVolume(state.audio.muted || hidden || !cfg.music.eventCues ? 0 : cfg.music.cueVolume * CONFIG.audio.sfxVolume);
             if (state.audio.muted || hidden || !cfg.music.eventCues || state.screen !== 'mazeRescue') cues.stop();
         }
+        if (effects && (state.audio.muted || hidden || state.screen !== 'mazeRescue')) effects.stop();
         if (maze !== observedMaze) {
             observedMaze = maze; encountered = audibleEncounter = false; lastVisibleAt = -Infinity; previousPhase = ''; previousRescued = !!(maze && maze.npcRescued);
         }
@@ -179,6 +195,7 @@ export function resetAdaptiveMusic(): void {
     selected = 0; cueStartedAt = lastVisibleAt = -Infinity; encountered = audibleEncounter = false;
     if (engine) engine.stop(true);
     if (cues) cues.stop();
+    if (effects) effects.stop();
     retiring.forEach(e => e.dispose()); retiring = [];
     previousPhase = ''; previousRescued = false;
 }

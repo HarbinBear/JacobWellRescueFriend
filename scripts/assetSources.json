@@ -21,6 +21,7 @@
     { "path": "images/shore/bank-left.jpg", "kind": "image" },
     { "path": "images/shore/bank-right.jpg", "kind": "image" },
     { "path": "images/shore/board.png", "kind": "image" },
+    { "path": "images/shore/expedition.jpg", "kind": "image" },
     { "path": "images/shore/fish.png", "kind": "image" },
     { "path": "images/shore/shop.png", "kind": "image" },
     { "path": "images/shore/tent.png", "kind": "image" },

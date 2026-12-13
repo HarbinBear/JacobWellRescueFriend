@@ -3,7 +3,7 @@
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm'), ts = require('typescript');
 const ROOT = path.resolve(__dirname, '..');
 const compiled = new Map();
-const realModules = new Set(['src/world/continuous/Runtime', 'src/world/continuous/WorldSave',
+const realModules = new Set(['src/world/continuous/Runtime', 'src/world/continuous/WorldSave', 'src/world/continuous/Expedition',
     'src/world/continuous/WorldHUD', 'src/world/continuous/FishIdentity', 'src/core/SaveStorage']);
 const noop = () => {};
 

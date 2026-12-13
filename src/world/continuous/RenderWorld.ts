@@ -1,3 +1,5 @@
+import { drawSurvey, drawWaterConditions } from './SurveyArt';
+import { surveyBounds } from './ExpeditionHUD';
 import assetManifest from './Assets';
 import { drawMazeWallShape } from '../../render/RenderMazeScene';
 import { drawKarstSurface, karstSurfaceStats } from '../../render/RenderKarst';
@@ -115,7 +117,7 @@ function drawCamp(v:any){
             ctx.drawImage(image,p.x-width/2,p.y-height+5,width,height);
             ctx.fillStyle='#42583d';ctx.font=`${s.kind==='shop'?12:10}px PingFang SC, sans-serif`;ctx.textAlign='center';
             const signY=s.kind==='shop'?p.y-height+height*.36:s.kind==='board'?p.y-height+height*.24:s.kind==='air'?p.y-height+height*.21:p.y-height+height*.67;
-            if(['shop','board','air','fish'].includes(s.kind))ctx.fillText(s.id==='map'?'调查地图':s.id==='air'?'充气':s.id==='fish'?'暂未营业':'潜水装备',p.x,signY);
+            if(['shop','board','air','fish'].includes(s.kind))ctx.fillText(s.id==='map'?'调查地图':s.id==='air'?'充气':s.id==='fish'?'鲜鱼收购':'潜水装备',p.x,signY);
             if(w.stationId===s.id){ctx.fillStyle='rgba(231,229,165,.86)';ctx.beginPath();ctx.arc(p.x,p.y-height-11,3.6,0,Math.PI*2);ctx.fill();}
         }
     }
@@ -214,14 +216,20 @@ export function drawContinuousFrame(){
         fc.save();fc.beginPath();fc.rect(0,top,logicW,Math.max(0,logicH-top));fc.clip();fc.globalCompositeOperation='source-atop';fc.drawImage(getGLCanvas() as any,0,0,size.w,size.h,0,0,logicW,logicH);fc.restore();
         ctx.drawImage(foreground,0,0,foreground.width,foreground.height,0,0,logicW,logicH);
     }
-    ctx.save();transform();if(!volumeDrawn)drawKarstSurface(ctx,zoom,surfacePoly);drawRescueTarget(ctx,visual);drawSurface(v);drawRopeApproachWorld(ctx,zoom,{left:v.l,right:v.r,top:v.t,bottom:v.b});drawRopeAimWorld(ctx);drawActionPreviewWorld(ctx);drawInteractionOverlayWorld(ctx);ctx.restore();
+    ctx.save();transform();if(!volumeDrawn)drawKarstSurface(ctx,zoom,surfacePoly);drawSurvey(ctx);drawRescueTarget(ctx,visual);drawSurface(v);drawRopeApproachWorld(ctx,zoom,{left:v.l,right:v.r,top:v.t,bottom:v.b});drawRopeAimWorld(ctx);drawActionPreviewWorld(ctx);drawInteractionOverlayWorld(ctx);ctx.restore();
     if((w as any).overview){
         ctx.save();ctx.fillStyle='rgba(226,231,199,.89)';ctx.fillRect(logicW-260,13,245,30);ctx.fillStyle='#52664a';ctx.font='11px PingFang SC';ctx.textAlign='left';ctx.fillText('营地与泉井 · 同一张地图的验收总览',logicW-250,32);
         ctx.font='9px PingFang SC';ctx.textAlign='center';
         for(const station of layout.stations){const p=stationPosition(station),asset=(assetManifest.props as any)[station.kind],height=station.width*1.14*asset.height/asset.width,sx=logicW/2+(p.x-c.x-c.swayX)*zoom,sy=logicH/2+(p.y-height-c.y-c.swayY)*zoom;ctx.fillStyle='#dce6c2';ctx.strokeStyle='#486a48';ctx.lineWidth=2;ctx.strokeText(station.label,sx,sy-6);ctx.fillText(station.label,sx,sy-6);}
         ctx.restore();return;
     }
+    drawWaterConditions(ctx,logicW,logicH);
     const navigationOpen=isWorldNavigationOpen();
-    if(!navigationOpen)drawWorldHUD(ctx);if(!w.panel){drawWheelButton();drawWheel();drawActionControls(ctx);drawInteractionHUD(ctx);}drawFishThreatDirection(ctx,logicW,logicH,c.x,c.y,c.zoom);drawFishBiteEffect(ctx,logicW,logicH);drawBagFullPage();drawItemDetailCard();drawGMPanel(ctx);drawPerfHUD(ctx);
+    if(!navigationOpen)drawWorldHUD(ctx);
+    if(!w.panel){
+        drawWheelButton();drawWheel();drawActionControls(ctx);drawInteractionHUD(ctx);
+        drawFishThreatDirection(ctx,logicW,logicH,c.x,c.y,c.zoom,w.expedition?surveyBounds():undefined);
+    }
+    drawFishBiteEffect(ctx,logicW,logicH);drawBagFullPage();drawItemDetailCard();drawGMPanel(ctx);drawPerfHUD(ctx);
     if(navigationOpen)drawWorldHUD(ctx);
 }

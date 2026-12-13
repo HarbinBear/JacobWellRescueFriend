@@ -340,7 +340,7 @@ export function initMazeHUDTopLeft(): void {
         tipText: () => {
             const o2 = Math.ceil(player.o2);
             const o2Max = Math.max(1, Math.round(player.o2Max || 100));
-            const tanks = getActiveAirTanks();
+            const tanks = activeWorld() ? [] : getActiveAirTanks();
             const tankCnt = tanks.length;
             const maze = state.mazeRescue;
             const depth = maze ? Math.floor(depthMeters(player.y)) : 0;
@@ -468,7 +468,7 @@ function drawOxygenIcon(c: CanvasRenderingContext2D, cx: number, cy: number, siz
         ? maze.oxygenFeedback.o2DisplayAnim
         : player.o2;
 
-    const tanks = getActiveAirTanks();
+    const tanks = activeWorld() ? [] : getActiveAirTanks();
     const tankCaps: number[] = [];
     for (const id of tanks) {
         tankCaps.push(getEquipmentEffects(id)?.startO2 ?? 120);

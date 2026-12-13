@@ -82,6 +82,8 @@ import {
 } from '../render/RenderMazeUI';
 import { tryShoreButtonBar } from '../render/mazeUI/ShoreButtonBar';
 import { handleHomeTap, handleHomeDrag, replayNight } from '../story/HomeScene';
+import { toggleGuide } from '../render/ExpeditionTitle';
+import { clearWorldSnapshot } from '../world/continuous/WorldSave';
 import { getMenuButtonRects, getNewGameConfirmRects, MenuButtonId } from '../render/RenderMenu';
 import { getProgressBackBtnRect, getProgressCardRect, getUnlockedScenes } from '../render/RenderProgressSelect';
 import { clearStoryProgress } from '../story/StoryProgressSave';
@@ -123,6 +125,7 @@ function returnToMainMenu(){if(activeWorld())exitContinuousWorld();else if(state
 // 主菜单按钮 → 行为
 function handleMenuButton(id: MenuButtonId, onMaze?: () => void, onMazeDive?: (kind: string) => void) {
     switch (id) {
+        case 'guide': toggleGuide(); return;
         case 'rockTrial': startCaveRockTrial();return;
         case 'dive':
             if (onMaze && onMazeDive) {
@@ -368,8 +371,13 @@ export function initInput(onReset, onArena?, onMaze?, onMazeReplay?, onMazeDive?
             }
             if (isWorldNavigationOpen() || worldAssetsBlocked()) { resetKeyboard(); resetDriveInput(); return; }
             if(state.screen === 'menu') {
+                if(CONFIG.continuousWorld && (e.code === 'Space' || e.key === 'Escape') && getMenuButtonRects()[0]?.id === 'guide') {
+                    e.preventDefault();
+                    if(!e.repeat)toggleGuide();
+                    return;
+                }
                 if(e.code === 'Space' && !(state as any)._menuConfirmNewGame) {
-                    handleMenuButton('dive', onMaze, onMazeDive);
+                    if(!e.repeat)handleMenuButton(CONFIG.continuousWorld?'continue':'dive', onMaze, onMazeDive);
                 }
                 return;
             }
@@ -1371,8 +1379,8 @@ export function initInput(onReset, onArena?, onMaze?, onMazeReplay?, onMazeDive?
                 if (tx >= cr.confirm.x && tx <= cr.confirm.x + cr.confirm.w &&
                     ty >= cr.confirm.y && ty <= cr.confirm.y + cr.confirm.h) {
                     playSFX('uiPrimary');
-                    clearStoryProgress();
-                    clearMazeSave();
+                    if(CONFIG.continuousWorld)clearWorldSnapshot();
+                    else {clearStoryProgress();clearMazeSave();}
                     (state as any)._menuConfirmNewGame = false;
                     if (onMaze) onMaze(); // 进迷宫救援营地
                     return;

@@ -1,5 +1,5 @@
 import { activeWorld } from '../world/continuous/Geometry';
-import { shouldEnterWorld, enterContinuousWorld, previewSeed, continueWithoutDiveReset, updateContinuousWorld } from '../world/continuous/Runtime';
+import { isBootingWorld, shouldEnterWorld, enterContinuousWorld, previewSeed, continueWithoutDiveReset, updateContinuousWorld } from '../world/continuous/Runtime';
 import { updateInteractionMovement, resetInteractions } from './Interaction';
 import { processJoystickDrive } from './JoystickDrive';
 import { resetDriveInput } from './DriveMode';
@@ -608,7 +608,7 @@ export function startMazeDive(diveType: string) {
     }
 
     // 撤离玩法钩子：应用装备效果（背包大小、消耗品起始 O2/电池等）+ 清空本次拾取记录
-    onExtractionDiveStart();
+    if (!isBootingWorld()) onExtractionDiveStart();
 }
 
 // =============================================

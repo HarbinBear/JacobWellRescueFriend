@@ -357,7 +357,7 @@ export function drawBagFullPage(): void {
     ctx.font = 'bold 20px "PingFang SC", Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('🎒  背包', titleCx, titleY);
+    ctx.fillText((state.mazeRescue as any)?.continuous?.expedition ? '古物包' : '🎒  背包', titleCx, titleY);
 
     // 容量（在标题正下方一行，居中）
     let capColor = 'rgba(180, 200, 220, 0.7)';

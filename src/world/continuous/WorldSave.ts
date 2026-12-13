@@ -1,3 +1,4 @@
+import { validExpedition } from './Expedition';
 import { state, player, createRopeState, createInteractionState } from '../../core/state';
 import { saveJSON, loadJSON, removeKey } from '../../core/SaveStorage';
 import { getBCDRuntime } from '../../logic/BCDSystem';
@@ -16,7 +17,7 @@ export function clearWorldSnapshot() { removeKey(WORLD_SAVE_KEY); removeKey(WORL
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const MAZE_FIELDS = ['npcFound','npcRescued','npcStunned','rescueRagdoll','maxDepthReached','totalRopePlaced','discoveredThemes',
     'thisNewThemes','currentThemeKey','consumedTankIds','discoveredRelicIds','codexKinds','maxDepthAllowed','playerPath'];
-const WORLD_FIELDS = ['elapsed','chapterStatus','walkPhase','facing','wet','headWet','grounded','landBlend','nextFishId','airTanks','journal','resting'];
+const WORLD_FIELDS = ['expedition','elapsed','chapterStatus','walkPhase','facing','wet','headWet','grounded','landBlend','nextFishId','airTanks','journal','resting'];
 interface PackedEndpoint { kind: string; point: {x: number; y: number}; wall: number; rope: number; fish: number; vx?: number; vy?: number }
 export interface WorldSnapshot {
     version: number; layoutVersion: number; timestamp: number; seed: number; rows: number; cols: number;
@@ -105,6 +106,7 @@ export function validSnapshot(data: any): data is WorldSnapshot {
         Number.isFinite(data.player?.x) && Number.isFinite(data.player?.y) && Number.isFinite(data.player?.o2) &&
         Array.isArray(data.fish) && Array.isArray(data.ropes) && Array.isArray(data.links) && Array.isArray(data.explored) &&
         typeof data.world?.elapsed === 'number' && !!data.extraction && !!data.story && !!data.bcd && !!data.deco && !!data.config &&
+        (data.world.expedition === undefined || validExpedition(data.world.expedition)) &&
         validExploredRuns(data.explored, data.rows, data.cols) && validFishReferences(data);
 }
 export function readWorldSnapshot(): WorldSnapshot | null {

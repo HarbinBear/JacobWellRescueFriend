@@ -44,7 +44,7 @@ function run(){
  assert.equal(config.setting.urlCheck,true,'Do not bypass platform domain validation');
  assert.equal(config.compileType,'game');
  assert(!fs.existsSync(path.join(root,'images'))&&!fs.existsSync(path.join(root,'audio')),'Assets must stay out of release');
- assert.equal(Object.keys(catalog.ASSET_CATALOG).length,20,'Update inventory assertion when adding reviewed assets');
+ assert.equal(Object.keys(catalog.ASSET_CATALOG).length,21,'Update inventory assertion when adding reviewed assets');
  console.log(JSON.stringify({release:report,development:{bytes:development.bytes,overMainPackageLimit:development.bytes>MAX,note:'Local authoring project includes assets; upload only the separate cloud release after server verification.'},cloudDeployment:'PENDING: generated fileIDs are not proof of upload'},null,2));
  if(report.bytes>MAX-RESERVE)throw Error('Release exceeds 4 MiB main-package safe budget: '+report.MiB.toFixed(3)+' MiB; keep '+RESERVE+' bytes spare.');
  console.log('Code-only candidate budget passed; official IDE compiled size and cloud download verification still required.');

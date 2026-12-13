@@ -6,13 +6,13 @@
 
 仓库根目录继续是本地开发项目，保留原图片用于制作和离线预览。它仍超过当前主包限制，不能直接上传为正式包。`scripts/assetSources.json` 的模式是 `local`；原菜单BGM等已在云端的MP3仍按原云音频配置播放。
 
-运行 `npm run release:build`：核对类型、生成资源清单与上传文件、构建独立代码目录、检查主包大小。`node_modules/.cache/wechat-release/` 中只有JS和小游戏配置，模式强制为 `cloud`，不会请求已经排除的本地图片。包含洞壁与捕鱼续档修复的当前候选约 **2.04MiB**（2,136,214字节）；以再次构建输出为准。这个数字不包含微信官方编译开销，最终以开发者工具为准。
+运行 `npm run release:build`：核对类型、生成资源清单与上传文件、构建独立代码目录、检查主包大小。`node_modules/.cache/wechat-release/` 中只有JS和小游戏配置，模式强制为 `cloud`，不会请求已经排除的本地图片。深潜调查版的候选约 **2.18 MiB**，以每次构建输出为准。这个数字不包含微信官方编译开销，最终以开发者工具为准。
 
 微信当前官方[分包规则](https://developers.weixin.qq.com/minigame/dev/guide/base-ability/subPackage/useSubPackage.html)为主包不超过4M、主包加全部分包不超过30M。当前项目没有分包。旧文档的8MiB门槛作废；脚本现在按4MiB且预留128KiB检查候选。不要用旧静态估算代替微信工具报告。
 
 ## 清单与缓存
 
-显式清单20项、5,849,205字节：家场景4张、营地9张、旧岩体4张、矿物2张、救援敲击音1个。不扫描整个图片目录，以免旧原画和未使用版本进入上传。VII音乐仍由代码生成，不需要上传。既有10个云MP3仍走原临时URL音频通道，没有纳入新持久缓存；补上30秒刷新限流，失败时不再请求不存在的包内MP3。救援敲击音等待解码最多15秒，失败冷却后由新的碰撞触发重试，不补播旧碰撞。
+显式清单共 21 项、6,231,712 字节，包括家场景 4 张、营地 9 张、深潜调查标题图 1 张、旧岩体 4 张、矿物 2 张和救援敲击音 1 个。不扫描整个图片目录，以免旧原画和未使用版本进入上传。VII音乐仍由代码生成，不需要上传。既有10个云MP3仍走原临时URL音频通道，没有纳入新持久缓存；补上30秒刷新限流，失败时不再请求不存在的包内MP3。救援敲击音等待解码最多15秒，失败冷却后由新的碰撞触发重试，不补播旧碰撞。
 
 - `npm run assets:build` 生成 `src/assets/AssetCatalog.ts`，以及忽略目录 `node_modules/.cache/asset-release/` 内的上传文件和manifest。
 - 对象路径为 `assets/v1/<完整SHA256>.<扩展名>`；只更新发生内容变化的资源，不覆盖旧版本。文件名和清单保存SHA256，原生文件API用字节数及MD5核验传输完整性。
@@ -26,8 +26,8 @@
 
 ## 尚缺的上线步骤
 
-1. 登录现有云环境 `cloud1-d8gh6fpnh6d0928e8`，进入云存储的 `assets/v1/` 文件夹。上传 `.cache/asset-release/assets/v1/` 内20个文件，保留完整哈希文件名。不要上传仓库、源码、manifest或用户存档。
-2. 运行 `npm run assets:verify-script`；在微信开发者工具控制台执行 `.cache/asset-release/verify-cloud.js` 内容。脚本仅下载并核对20项字节数和MD5，要求结果 `allPassed: true`。生成fileID或上传进度条都不能代替这一步。
+1. 登录现有云环境 `cloud1-d8gh6fpnh6d0928e8`，进入云存储的 `assets/v1/` 文件夹。上传 `.cache/asset-release/assets/v1/` 内 21 个文件，保留完整哈希文件名。不要上传仓库、源码、manifest或用户存档。
+2. 运行 `npm run assets:verify-script`；在微信开发者工具控制台执行 `.cache/asset-release/verify-cloud.js` 内容。脚本仅下载并核对 21 项字节数和MD5，要求结果 `allPassed: true`。生成fileID或上传进度条都不能代替这一步。
 3. 将 `.cache/wechat-release/` 作为独立小游戏项目导入微信工具，检查首次联网、再次打开缓存、断网失败/重试、主菜单BGM与敲击音。工具的实际编译主包必须小于4M。
 4. 手机检查内存、首次下载时间、断网/恢复与图形恢复后，再进入正常预览/发布流程。当前没有生成手机二维码、上传代码或正式发布。
 

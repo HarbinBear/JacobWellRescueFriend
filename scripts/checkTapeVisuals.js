@@ -108,7 +108,11 @@ const state = { audio: { muted: false }, mazeRescue: { phase: 'play', mazeTileSi
 let sleeves = 0, calls = 0, tapes = 0, time = 1000;
 const originalNow = Date.now; Date.now = () => time;
 try {
+    Object.assign(CONFIG, { screenWidth:375, screenHeight:667 });
+    const layout = compile('core/UILayout', { './config': { CONFIG } });
     const hud = compile('render/HUDTopLeft', {
+        '../core/UILayout':layout, '../world/continuous/Geometry':{activeWorld:()=>false,depthMeters:()=>5},
+        './RenderFlashlight':{drawFlashlightIcon(){}},
         '../core/config': { CONFIG }, '../core/state': { state, player }, './Canvas': { ctx: context, logicW: 375, logicH: 667 },
         './TapeDeckVisual': { ...artwork,
             drawTapeDeck: (...args) => { tapes++; artwork.drawTapeDeck(...args); },
@@ -127,9 +131,7 @@ try {
     hud.initMazeHUDTopLeft();
     hud.drawHUDTopLeft(0);
     assert.equal(tapes, 1); assert.equal(sleeves, 0, 'default HUD shows only the tape, no sleeve');
-    // Current compact HUD: tape follows the depth icon, with its own size.
-    const depth = hudTexts.find(call => call[0] === 'DEPTH');
-    const tapeX = depth[1], tapeY = depth[2] - 29 + 20 + 14 + 24;
+    const { x: tapeX, y: tapeY } = layout.getUILayout().tape;
     assert(hud.handleHUDTouchStart(1, tapeX, tapeY)); time += 300;
     hud.drawHUDTopLeft(0); assert.equal(sleeves, 1, 'stationary hold opens detail without touchmove');
     hud.handleHUDTouchEnd(1, tapeX, tapeY); hud.drawHUDTopLeft(0); assert.equal(sleeves, 1, 'release closes detail');

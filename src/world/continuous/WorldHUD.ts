@@ -1,3 +1,4 @@
+import { campButtons,drawCampPanel,drawSurveyHUD,surveyTop,expeditionButtons,handleCampButton } from './ExpeditionHUD';
 import { worldAssetsBlocked, worldAssetStatus, retryWorldAssets } from './WorldAssets';
 import { state, player } from '../../core/state';
 import { CONFIG } from '../../core/config';
@@ -5,12 +6,12 @@ import { logicW, logicH } from '../../render/Canvas';
 import { drawHUDTopLeft, initMazeHUDTopLeft } from '../../render/HUDTopLeft';
 import { drawBCDController } from '../../render/RenderBCD';
 import { drawInventoryHUD } from '../../extraction/render/InventoryHUD';
-import { activeWorld, world, layout, depthMeters } from './Geometry';
+import { activeWorld, world, layout } from './Geometry';
 import { useNearestStation, closeWorldPanel, exitContinuousWorld, toggleOverview, openWorldNavigation,
-    isWorldNavigationOpen, quickReturnToShore, requestNextWorld, startNextContinuousWorld } from './Runtime';
+    isCampPanel, isWorldNavigationOpen, quickReturnToShore, requestNextWorld, startNextContinuousWorld } from './Runtime';
 
 let initialized=false;
-type Button={id:string;x:number;y:number;w:number;h:number;label:string};
+type Button={id:string;x:number;y:number;w:number;h:number;label:string;disabled?:boolean};
 const held=new Map<number,{id:string;x:number;y:number}>();
 function navigationLayout() {
     const w=Math.min(340,logicW-32),base=world()?.panel==='confirm-next-world'?270:324;
@@ -26,6 +27,7 @@ export function worldButtons():Button[] {
         {id:'asset-exit',x:cw/2+6,y:ch/2+34,w:108,h:44,label:'回主界面'},
     ];
     const top:Button[]=[];
+    if(w.expedition&&isCampPanel(w.panel))return campButtons();
     if(isWorldNavigationOpen()){
         const p=navigationLayout(),x=p.x+16,bw=p.w-32,s=p.scale;
         if(w.panel==='confirm-next-world')return[
@@ -36,13 +38,14 @@ export function worldButtons():Button[] {
             {id:'continue',x,y:p.y+64*s,w:bw,h:42*s,label:'继续探索'},
             {id:'quick-shore',x,y:p.y+114*s,w:bw,h:42*s,label:'快速回岸'},
             {id:'save-menu',x,y:p.y+164*s,w:bw,h:42*s,label:'保存并回主界面'},
-            {id:'next-map',x,y:p.y+214*s,w:bw,h:42*s,label:'换一张地图…'},
+            {id:'next-map',x,y:p.y+214*s,w:bw,h:42*s,label:'重新生成当前潜点…'},
         ];
     }
     if(w.panel) {
         top.push({id:'close',x:cw/2+Math.min(300,cw-36)/2-34,y:ch*.16+10,w:24,h:24,label:'×'});
         return top;
     }
+    if(w.expedition)top.push(...expeditionButtons());
     const navX=(CONFIG.uiSafeLeft||6)+8,navY=ch-(CONFIG.uiSafeBottom||18)-52;
     top.push({id:'navigation',x:navX,y:navY,w:64,h:44,label:'菜单'});
     if(w.headWet||w.wet>.3)top.push({id:'quick-shore',x:navX+72,y:navY,w:64,h:44,label:'回岸'});
@@ -61,13 +64,23 @@ export function worldTouchMove(res:any):boolean{return !!res.changedTouches?.len
 export function worldTouchEnd(res:any,cancel=false):boolean {
     if(!res.changedTouches?.length)return false;let consumed=false;
     for(const t of res.changedTouches){const h=held.get(t.identifier);if(!h)continue;held.delete(t.identifier);consumed=true;
-        if(cancel||Math.hypot(t.clientX-h.x,t.clientY-h.y)>10||hit(t.clientX,t.clientY)?.id!==h.id)continue;
-        if(h.id==='asset-retry')void retryWorldAssets();if(h.id==='asset-exit')exitContinuousWorld();
-        if(h.id==='overview')toggleOverview();if(h.id==='close')closeWorldPanel();if(h.id==='station')useNearestStation();
-        if(h.id==='navigation'||h.id==='next-cancel')openWorldNavigation();
-        if(h.id==='continue')closeWorldPanel();if(h.id==='quick-shore')quickReturnToShore();
-        if(h.id==='save-menu')exitContinuousWorld();if(h.id==='next-map')requestNextWorld();
-        if(h.id==='next-confirm')startNextContinuousWorld();
+        const button=hit(t.clientX,t.clientY);
+        if(cancel||Math.hypot(t.clientX-h.x,t.clientY-h.y)>10||button?.id!==h.id||button.disabled)continue;
+        switch(h.id){
+            case 'asset-retry':void retryWorldAssets();break;
+            case 'asset-exit':
+            case 'save-menu':exitContinuousWorld();break;
+            case 'overview':toggleOverview();break;
+            case 'close':
+            case 'continue':closeWorldPanel();break;
+            case 'station':useNearestStation();break;
+            case 'navigation':
+            case 'next-cancel':openWorldNavigation();break;
+            case 'quick-shore':quickReturnToShore();break;
+            case 'next-map':requestNextWorld();break;
+            case 'next-confirm':startNextContinuousWorld();break;
+            default:if(world()?.expedition)handleCampButton(h.id);
+        }
     }
     return consumed;
 }
@@ -106,27 +119,38 @@ function drawMap(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number)
     c.strokeStyle='#b57547';c.lineWidth=1.2;c.beginPath();
     m.playerPath.forEach((p:any,i:number)=>{const px=ox+p.x*scale,py=oy+p.y*scale;i?c.lineTo(px,py):c.moveTo(px,py);});c.stroke();
     c.fillStyle='#b45d37';c.beginPath();c.arc(ox+player.x*scale,oy+player.y*scale,3.5,0,Math.PI*2);c.fill();
-    text(c,'只记已调查区域；不再按下潜次数回放',x+pad,y+h-12,10,'#6d765b');
+    text(c,'浅色为调查区域，橙色为近期轨迹',x+pad,y+h-12,10,'#6d765b');
 }
 export function drawWorldHUD(c:CanvasRenderingContext2D) {
     const w=world();if(!w)return;
     if(!initialized){initMazeHUDTopLeft();initialized=true;}
     c.save();c.textAlign='left';
-    drawHUDTopLeft(w.elapsed);drawInventoryHUD();drawBCDController(w.elapsed);
-    const mode=w.resting?'竹躺椅休息':w.landBlend>.7?(w.wet>.12?'涉水':'岸上步行'):w.headWet?'水下游泳':'水面换气';
-    c.textAlign='right';text(c,`${w.chapterStatus==='rescued'?'救援已完成':'搜寻中'} · ${mode}`,logicW-27,58,10,w.headWet?'#c6dfc5':'#587051');
-    text(c,w.saveOK?'原位自动保存':'尚未写入存档',logicW-27,logicH-13,9,w.saveOK?'#779886':'#ad795c');
-    c.textAlign='left';
-    if(w.notice&&w.elapsed<w.noticeUntil&&!w.panel){
-        const portrait=logicH>logicW,tw=Math.min(logicW-90,330),x=portrait?65:logicW/2-tw/2,y=portrait?96:76,rows:string[]=[];
-        c.font='9px PingFang SC';let line='';
-        for(const char of w.notice){if(line&&c.measureText(line+char).width>tw-16){rows.push(line);line=char;}else line+=char;}if(line)rows.push(line);
-        panelPath(c,x,y,tw,rows.length*12+12,4);c.fillStyle='rgba(232,229,198,.88)';c.fill();
-        rows.forEach((row,i)=>text(c,row,x+8,y+16+i*12,9,'#53654d'));
+    if(isCampPanel(w.panel)){drawCampPanel(c,buttonPressed);c.restore();return;}
+    if(!w.panel){
+        if(w.wet<.9){
+            const fade=c.createLinearGradient(0,0,0,88);
+            fade.addColorStop(0,'rgba(12,32,31,.50)');fade.addColorStop(1,'rgba(12,32,31,0)');
+            c.fillStyle=fade;c.fillRect(0,0,logicW,88);
+        }
+        drawHUDTopLeft(w.elapsed);drawInventoryHUD();drawBCDController(w.elapsed);
+        drawSurveyHUD(c,buttonPressed);
     }
-    if(w.headWet){c.textAlign='right';text(c,`${depthMeters(player.y).toFixed(1)} m`,logicW-27,82,11,'#b9d6c9');c.textAlign='left';}
+    if(w.notice&&w.elapsed<w.noticeUntil&&!w.panel){
+        const size=11;
+        c.font=size+'px -apple-system, PingFang SC, sans-serif';
+        const portrait=logicH>=logicW;
+        const limit=portrait?logicW-83:Math.max(130,logicW-2*(logicW<605?155:198)-2*(CONFIG.uiSafeRight||6));
+        const tw=Math.min(limit,c.measureText(w.notice).width+22,306),rows:string[]=[];
+        const x=Math.max(62,logicW*.5-tw/2),y=portrait?surveyTop()+105:(CONFIG.uiSafeTop||8)+55;
+        let line='';
+        for(const char of w.notice){if(line&&c.measureText(line+char).width>tw-13){rows.push(line);line=char;}else line+=char;}if(line)rows.push(line);
+        panelPath(c,x,y,tw,rows.length*15+11,7);c.fillStyle='rgba(11,37,38,.87)';c.fill();
+        c.textAlign='center';c.textBaseline='alphabetic';
+        rows.forEach((row,i)=>text(c,row,x+tw/2,y+17+i*15,size,'#fcf1ce'));
+        c.textAlign='left';
+    }
     for(const b of isWorldNavigationOpen()?[]:worldButtons()){
-        if(b.id==='close')continue;
+        if(b.id==='close'||b.id==='depart'||b.id==='workshop')continue;
         if(b.id==='navigation'||b.id==='quick-shore'){drawNavigationShortcut(c,b);continue;}
         panelPath(c,b.x,b.y,b.w,b.h,5);c.fillStyle=b.id==='station'?'rgba(224,220,177,.95)':'rgba(221,221,191,.76)';c.fill();
         c.strokeStyle='rgba(93,115,78,.45)';c.lineWidth=.7;c.stroke();c.textAlign='center';text(c,b.label,b.x+b.w/2,b.y+b.h*.66,10,'#455a43');c.textAlign='left';
@@ -140,9 +164,9 @@ export function drawWorldHUD(c:CanvasRenderingContext2D) {
         if(confirm){c.moveTo(p.x+28,sy(18));c.lineTo(p.x+28,sy(24));c.moveTo(p.x+28,sy(27));c.lineTo(p.x+28,sy(28));}
         else{c.moveTo(p.x+25,sy(18));c.lineTo(p.x+25,sy(28));c.moveTo(p.x+31,sy(18));c.lineTo(p.x+31,sy(28));}
         c.lineWidth=1.7;c.stroke();
-        text(c,confirm?'换一张地图？':'探索菜单',p.x+47,sy(29),17,'#d9e8df');
+        text(c,confirm?'重新生成当前潜点？':'探索菜单',p.x+47,sy(29),17,'#d9e8df');
         if(confirm){
-            ['当前洞穴的探索、鱼和固定绳网将被替换。','新地图从岸上营地开始。','想稍后接着玩，请选“保存并回主界面”。'].forEach((line,i)=>text(c,line,p.x+17,sy(62+i*23),11,'#b6c9c0'));
+            ['同一潜点重新生成，探索、鱼和绳网会重置。','本趟尚未带上岸的矿物和岩芯会丢失。','保留金币、装备、仓库和已交付的岩芯。'].forEach((line,i)=>text(c,line,p.x+17,sy(62+i*23),11,'#b6c9c0'));
         }else text(c,'已暂停 · 继续后从当前位置出发',p.x+17,sy(49),10,'#9ab8ad');
         for(const b of worldButtons()){
             const destructive=b.id==='next-confirm',primary=b.id==='continue',pressed=buttonPressed(b.id);
@@ -153,20 +177,18 @@ export function drawWorldHUD(c:CanvasRenderingContext2D) {
         }
         if(!confirm){
             if(!w.saveOK){text(c,'保存未成功，请稍后重试。',p.x+17,sy(282),11,'#e2b18b');text(c,'当前探索仍在游戏中；尚未退出或换图。',p.x+17,sy(299),10,'#e2b18b');}
-            else {text(c,'快速回岸保留地图和固定网；解除腰扣牵引。',p.x+17,sy(282),10,'#9ab8ad');text(c,'鱼与被救者留在原处。',p.x+17,sy(299),10,'#9ab8ad');}
+            else {text(c,'快速回岸保留地图和固定网；解除腰扣牵引。',p.x+17,sy(282),10,'#9ab8ad');text(c,'矿物和岩芯入库，鱼与被救者留在原处。',p.x+17,sy(299),10,'#9ab8ad');}
         }
     }else if(w.panel){
         const pw=Math.min(300,logicW-36),ph=Math.min(284,logicH*.73),px=logicW/2-pw/2,py=logicH*.16;
         c.fillStyle='rgba(16,36,30,.27)';c.fillRect(0,0,logicW,logicH);
         panelPath(c,px,py,pw,ph,9);c.fillStyle='#e5e1c8';c.fill();c.strokeStyle='#929c75';c.lineWidth=1;c.stroke();
         text(c,'近身交互',px+17,py+22,9,'#879174');
-        const titles:any={map:'调查地图',shop:'潜水装备铺',fish:'鱼档 · 预留场地',medical:'救援营地'};
+        const titles:any={map:'调查地图',medical:'救援营地'};
         text(c,titles[w.panel]||'营地',px+17,py+44,17,'#3d5745');
         if(w.panel==='map')drawMap(c,px+15,py+60,pw-30,ph-76);
         else {
-            const lines:any={shop:['货架、面镜、气瓶和脚蹼是场景里的实体。','必须先走到这里，再查看陈列。','','本节点只验收空间与交互。','购买、库存、价格和换装将在下一阶段接入。'],
-                fish:['这个位置将接收实际拖过来的鱼。','鱼目前仍绑在你的腰上，不会变成背包数字。','','卖鱼、烧烤、水族馆和资源转化本次不做。'],
-                medical:w.chapterStatus==='rescued'?['被救者已经实际移交营地。','章节完成，但泉井、鱼和绳网仍然保留。','你可以继续上岸下水，不必立刻换洞。','','在“菜单”中选择“换一张地图”。','确认后将离开当前洞穴。']:['把救援对象连同安全绳实际带到帐篷旁。','仅自己浮到水面不会触发完成。','','这顶帐篷是本洞章节的交接位置。']};
+            const lines:any={medical:w.chapterStatus==='rescued'?['救援支线已完成。','当前潜点的调查可以继续。','','交付岩芯后，去「营地」查看新潜点。']:['把救援对象连同安全绳实际带到帐篷旁。','仅自己浮到水面不会触发完成。','','救援是支线，解锁新潜点只需岩芯与装备。']};
             (lines[w.panel]||[]).forEach((line:string,i:number)=>text(c,line,px+17,py+71+i*22,10,'#69765d'));
             if(w.panel==='medical')text(c,`累计调查 ${(w.elapsed/60).toFixed(1)} 分钟`,px+17,py+ph-20,10,'#8a9878');
         }

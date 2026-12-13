@@ -42,7 +42,7 @@ export function drawInventoryHUD(): void {
     ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(4, -5); ctx.stroke();
     ctx.fillStyle = full ? '#ffdb98' : TAPE.paper;
     ctx.font = '9px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(used + '/' + slotN, 0, 21);
+    ctx.fillText((state.mazeRescue as any)?.continuous?.expedition ? '古物' : used + '/' + slotN, 0, 21);
     ctx.restore();
 }
 

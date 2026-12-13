@@ -1,3 +1,4 @@
+import { CONFIG } from './src/core/config';
 import { updateLaotangPresentation } from './src/render/RenderLaotang';
 import { initTextures, draw } from './src/render/Render';
 import { resetGameLogic, update, resetArenaLogic, updateArena, resetMazeLogic, replayMazeLogic, updateMaze, startMazeDive, returnToShore, abandonCase, acceptNewCase, stayInResolvedCase, markBriefingShown } from './src/logic/Logic';
@@ -40,10 +41,10 @@ initQualityManager();
 loadExtractionProgress();
 
 // 主线（《唐老师的救援》）：加载剧情进度（nightIndex / knownNights / flags）
-loadStoryProgress();
+if(!CONFIG.continuousWorld)loadStoryProgress();
 
 // 主线·家场景：预加载客厅背景等图片（异步，不阻塞启动）
-ensureHomeAssetsRegistered();
+if(!CONFIG.continuousWorld)ensureHomeAssetsRegistered();
 
 // 初始化输入监听，传入重置回调
 initInput(
